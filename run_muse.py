@@ -7,19 +7,33 @@ from playwright.async_api import async_playwright
 
 PROMPT = os.environ.get("MUSE_PROMPT", "")
 COOKIES_RAW = os.environ.get("MUSE_COOKIES", "[]")
-TG_TOKEN = os.environ.get("TG_TOKEN", "")
-TG_CHAT_ID = os.environ.get("TG_CHAT_ID", "")
 WORKER_NAME = os.environ.get("WORKER_NAME", "Muse AI")
-VN_PROXY = os.environ.get("VN_PROXY", "").strip()
+JOB_ID = os.environ.get("JOB_ID", "")
+CALLBACK_URL = os.environ.get("CALLBACK_URL", "")
+CALLBACK_SECRET = os.environ.get("CALLBACK_SECRET", "")
 
 
-def send_telegram(text: str):
-    if not TG_TOKEN or not TG_CHAT_ID:
+def send_to_web(reply: str = "", error: str = ""):
+    if not CALLBACK_URL or not JOB_ID:
         return
-    url = f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage"
-    data = json.dumps({"chat_id": TG_CHAT_ID, "text": text}).encode("utf-8")
-    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
-    urllib.request.urlopen(req, timeout=15)
+    payload = json.dumps({
+        "secret": CALLBACK_SECRET,
+        "action": "MUSE_CALLBACK",
+        "jobId": JOB_ID,
+        "workerName": WORKER_NAME,
+        "reply": reply,
+        "error": error,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        CALLBACK_URL,
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        urllib.request.urlopen(req, timeout=20)
+    except Exception:
+        pass
 
 
 def normalize_cookies(raw_list):
@@ -45,15 +59,11 @@ def normalize_cookies(raw_list):
 
 async def main():
     cookies = normalize_cookies(json.loads(COOKIES_RAW or "[]"))
-    launch_opts = {
-        "headless": True,
-        "args": ["--no-sandbox", "--disable-blink-features=AutomationControlled"],
-    }
-    if VN_PROXY:
-        launch_opts["proxy"] = {"server": VN_PROXY}
-
     async with async_playwright() as p:
-        browser = await p.chromium.launch(**launch_opts)
+        browser = await p.chromium.launch(
+            headless=True,
+            args=["--no-sandbox", "--disable-blink-features=AutomationControlled"],
+        )
         context = await browser.new_context(
             viewport={"width": 1366, "height": 768},
             locale="vi-VN",
@@ -91,9 +101,9 @@ async def main():
                     return document.body.innerText.trim().slice(-2000);
                 }"""
             )
-            send_telegram(f"✅ {WORKER_NAME} trả lời:\n\n{reply}\n\n(Reply tin nhắn này kèm /giao gas1 để đẩy việc)")
+            send_to_web(reply=reply)
         except Exception as e:
-            send_telegram(f"❌ {WORKER_NAME} gặp lỗi: {str(e)}")
+            send_to_web(error=str(e))
         finally:
             await browser.close()
 
