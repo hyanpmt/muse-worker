@@ -89,18 +89,31 @@ async def main():
             await asyncio.sleep(random.uniform(0.6, 1.5))
             await page.keyboard.press("Enter")
 
-            await asyncio.sleep(random.uniform(14.0, 18.0))
+            # Đợi Muse.ai trả lời xong hoàn toàn (kiểm tra đến khi chữ ngừng chạy thêm)
+            await asyncio.sleep(8.0)
+            prev_len = 0
+            stable_ticks = 0
+            reply = ""
+            for _ in range(20):
+                reply = await page.evaluate(
+                    """() => {
+                        const selectors = ['[data-message-author-role="assistant"]', '[class*="assistant"]', '[class*="message"]', '.markdown', 'article'];
+                        for (const sel of selectors) {
+                            const nodes = Array.from(document.querySelectorAll(sel)).filter(el => el.innerText && el.innerText.trim().length > 0);
+                            if (nodes.length > 0) return nodes[nodes.length - 1].innerText.trim();
+                        }
+                        return document.body.innerText.trim().slice(-12000);
+                    }"""
+                )
+                if len(reply) > 0 and len(reply) == prev_len:
+                    stable_ticks += 1
+                    if stable_ticks >= 2:
+                        break
+                else:
+                    stable_ticks = 0
+                    prev_len = len(reply)
+                await asyncio.sleep(1.5)
 
-            reply = await page.evaluate(
-                """() => {
-                    const selectors = ['[class*="message"]', '[class*="response"]', '[class*="assistant"]', '.markdown', 'article', 'p'];
-                    for (const sel of selectors) {
-                        const nodes = Array.from(document.querySelectorAll(sel)).filter(el => el.innerText && el.innerText.trim().length > 0);
-                        if (nodes.length > 0) return nodes[nodes.length - 1].innerText.trim();
-                    }
-                    return document.body.innerText.trim().slice(-2000);
-                }"""
-            )
             send_to_web(reply=reply)
         except Exception as e:
             send_to_web(error=str(e))
