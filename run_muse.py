@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import random
 import urllib.request
 from playwright.async_api import async_playwright
 
@@ -9,6 +10,9 @@ COOKIES_RAW = os.environ.get("MUSE_COOKIES", "[]")
 TG_TOKEN = os.environ.get("TG_TOKEN", "")
 TG_CHAT_ID = os.environ.get("TG_CHAT_ID", "")
 WORKER_NAME = os.environ.get("WORKER_NAME", "Muse AI")
+
+# Tùy chọn: Điền Proxy IP Việt Nam nếu có (VD: "http://user:pass@ip:port"), để trống nếu dùng mặc định
+VN_PROXY = os.environ.get("VN_PROXY", "").strip()
 
 
 def send_telegram(text: str):
@@ -28,7 +32,7 @@ def normalize_cookies(raw_list):
             continue
         item = {
             "name": str(c["name"]),
-            "value": str(c.get("value", "")),
+            "value": str(c["value", ""]),
             "domain": str(c["domain"]),
             "path": str(c.get("path", "/")),
             "secure": bool(c.get("secure", True)),
@@ -43,29 +47,44 @@ def normalize_cookies(raw_list):
 
 async def main():
     cookies = normalize_cookies(json.loads(COOKIES_RAW or "[]"))
+    launch_opts = {
+        "headless": True,
+        "args": ["--no-sandbox", "--disable-blink-features=AutomationControlled"],
+    }
+    if VN_PROXY:
+        launch_opts["proxy"] = {"server": VN_PROXY}
+
     async with async_playwright() as p:
-        browser = await p.chromium.launch(
-            headless=True,
-            args=["--no-sandbox", "--disable-blink-features=AutomationControlled"],
-        )
+        browser = await p.chromium.launch(**launch_opts)
         context = await browser.new_context(
-            viewport={"width": 1280, "height": 800},
+            viewport={"width": 1366, "height": 768},
+            locale="vi-VN",
+            timezone_id="Asia/Ho_Chi_Minh",
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
         )
+        # Ẩn dấu vết trình duyệt tự động (webdriver)
+        await context.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})")
+
         if cookies:
             await context.add_cookies(cookies)
 
         page = await context.new_page()
         try:
             await page.goto("https://muse.ai", wait_until="domcontentloaded", timeout=45000)
-            await page.wait_for_selector("textarea, [contenteditable='true'], input[type='text']", timeout=25000)
+            await asyncio.sleep(random.uniform(2.0, 4.0))  # Chờ tự nhiên như người đọc trang
 
             box = page.locator("textarea, [contenteditable='true'], input[type='text']").first
+            await box.wait_for(timeout=25000)
             await box.click()
-            await box.fill(PROMPT)
+            await asyncio.sleep(random.uniform(0.5, 1.2))
+
+            # Gõ từng chữ với tốc độ ngẫu nhiên thay vì dán cái rụp
+            await box.press_sequentially(PROMPT, delay=random.randint(25, 65))
+            await asyncio.sleep(random.uniform(0.6, 1.5))
             await page.keyboard.press("Enter")
 
-            await asyncio.sleep(15)
+            # Chờ AI trả lời (14 - 18 giây ngẫu nhiên)
+            await asyncio.sleep(random.uniform(14.0, 18.0))
 
             reply = await page.evaluate(
                 """() => {
