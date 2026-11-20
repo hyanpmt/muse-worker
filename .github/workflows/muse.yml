@@ -1,0 +1,38 @@
+name: Run Muse AI Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        required: true
+        type: string
+      cookies:
+        required: true
+        type: string
+      worker_name:
+        required: false
+        default: "Muse AI"
+        type: string
+      tg_token:
+        required: true
+        type: string
+      tg_chat_id:
+        required: true
+        type: string
+
+jobs:
+  run-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install playwright && playwright install chromium
+      - env:
+          MUSE_PROMPT: ${{ inputs.prompt }}
+          MUSE_COOKIES: ${{ inputs.cookies }}
+          WORKER_NAME: ${{ inputs.worker_name }}
+          TG_TOKEN: ${{ inputs.tg_token }}
+          TG_CHAT_ID: ${{ inputs.tg_chat_id }}
+        run: python run_muse.py
