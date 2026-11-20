@@ -1,24 +1,26 @@
 name: Run Muse AI Worker
-
 on:
   workflow_dispatch:
     inputs:
       prompt:
+        description: 'Prompt'
         required: true
-        type: string
       cookies:
+        description: 'Cookies JSON'
         required: true
-        type: string
       worker_name:
+        description: 'Worker Name'
         required: false
-        default: "Muse AI"
-        type: string
-      tg_token:
+        default: 'Muse AI'
+      job_id:
+        description: 'Job ID'
         required: true
-        type: string
-      tg_chat_id:
+      callback_url:
+        description: 'GAS Web App Callback URL'
         required: true
-        type: string
+      callback_secret:
+        description: 'Callback Secret'
+        required: true
 
 jobs:
   run-browser:
@@ -27,12 +29,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - run: pip install playwright && playwright install chromium
-      - env:
+          python-version: '3.11'
+      - name: Install Playwright
+        run: |
+          pip install playwright
+          playwright install chromium
+          playwright install-deps chromium
+      - name: Execute Muse.ai
+        env:
           MUSE_PROMPT: ${{ inputs.prompt }}
           MUSE_COOKIES: ${{ inputs.cookies }}
           WORKER_NAME: ${{ inputs.worker_name }}
-          TG_TOKEN: ${{ inputs.tg_token }}
-          TG_CHAT_ID: ${{ inputs.tg_chat_id }}
+          JOB_ID: ${{ inputs.job_id }}
+          CALLBACK_URL: ${{ inputs.callback_url }}
+          CALLBACK_SECRET: ${{ inputs.callback_secret }}
         run: python run_muse.py
