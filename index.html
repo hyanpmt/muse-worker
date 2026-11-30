@@ -293,59 +293,6 @@
 
 </div>
 
-<!-- MODAL 1: KẾT NỐI / CẬP NHẬT TOKEN META & PHÂN NHÓM PAGE MỚI -->
-<div id="modalMetaRoster" class="modal-bg">
-  <div class="modal-box">
-    <h3>🔗 Kết Nối / Cập Nhật Token Meta Theo Account Nguồn</h3>
-
-    <!-- BƯỚC 1: FORM NHẬP TOKEN -->
-    <div id="rosterStepInput">
-      <div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;line-height:1.5;">
-        * <b>Page cũ</b> (đã có trong bất kỳ nhóm nào hoặc mục Vô gia cư) sẽ tự động được cập nhật Token mới ngay tại chỗ.<br>
-        * <b>Page mới</b> sẽ hiện danh sách bên dưới để bạn chọn đưa vào nhóm làm việc hoặc để tạm ở mục <b>🏚 Vô gia cư</b>.
-      </div>
-
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <div>
-          <label style="margin-top:2px;">App ID (để đổi Token vĩnh viễn)</label>
-          <input id="rosterAppId" placeholder="Dán App ID của ứng dụng Meta">
-        </div>
-        <div>
-          <label style="margin-top:2px;">App Secret (để đổi Token vĩnh viễn)</label>
-          <input id="rosterAppSecret" type="password" placeholder="Dán App Secret">
-        </div>
-      </div>
-
-      <label>User Access Token từ Graph API Explorer</label>
-      <input id="rosterUserToken" placeholder="EAAB...">
-
-      <label>Tên Account nguồn (để trống tự lấy tên tài khoản Facebook)</label>
-      <input id="rosterAccountName" placeholder="VD: Acc Chính Hoàng">
-
-      <div style="margin-top:16px;display:flex;justify-content:space-between;gap:8px;">
-        <button id="btnSubmitRosterMeta" class="btn btn-green" onclick="submitRosterMetaScan()">🔍 Quét & Cập Nhật Token</button>
-        <button class="btn btn-ghost" onclick="closeModal('modalMetaRoster')">Đóng</button>
-      </div>
-    </div>
-
-    <!-- BƯỚC 2: HIỆN DANH SÁCH PAGE MỚI ĐỂ CHỌN NHÓM (HOẶC ĐỂ VÔ GIA CƯ) -->
-    <div id="rosterStepNewPages" style="display:none;">
-      <div id="rosterSyncSummary" style="background:rgba(16,185,129,.15);border:1px solid var(--green);color:#34d399;padding:10px 12px;border-radius:8px;font-size:13px;margin-bottom:12px;"></div>
-
-      <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;color:#fbbf24;">
-        🆕 Phát hiện <span id="rosterNewCount">0</span> Page mới chưa có trong hệ thống — Chọn nhóm cho từng Page (mặc định sẽ lưu vào mục 🏚 Vô gia cư):
-      </div>
-
-      <div id="rosterNewPagesList" style="max-height:290px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
-
-      <div style="display:flex;justify-content:space-between;gap:8px;">
-        <button id="btnConfirmNewPages" class="btn btn-green" onclick="confirmNewPagesAssignment()">💾 Xác Nhận Lưu Các Page Mới</button>
-        <button class="btn btn-ghost" onclick="closeModal('modalMetaRoster')">Đóng</button>
-      </div>
-    </div>
-  </div>
-</div>
-
 <!-- MODAL 2: THÊM PAGE BẰNG TXT CHO NHÓM LÀM VIỆC (VÀ META CHO TAB COMMENT) -->
 <div id="modalAddPage" class="modal-bg">
   <div class="modal-box">
@@ -362,7 +309,7 @@
 
     <div id="modalMetaCommentSection">
       <hr style="border-color:var(--border);margin:16px 0;">
-      <label>Kết nối tài khoản Meta (Quét toàn bộ Page tự động cho Comment)</label>
+      <label>Kết nối tài khoản Meta (Quét & cập nhật Token tự động cho nhóm này)</label>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <div><label style="margin-top:2px;">App ID (tùy chọn)</label><input id="metaAppId" placeholder="App ID"></div>
         <div><label style="margin-top:2px;">App Secret (tùy chọn)</label><input id="metaAppSecret" type="password" placeholder="App Secret"></div>
@@ -400,8 +347,6 @@ let SELECTED_PUB_PAGE_ID = '';
 let SELECTED_CMT_GAS_ID = '';
 let SELECTED_CMT_PAGE_ID = '';
 let PUB_GLOBAL_SYS_COLLAPSED = true;
-let PUB_ACCOUNT_MATRIX_COLLAPSED = false;
-let PENDING_NEW_META_PAGES = [];
 
 // ============================================================================
 // BỘ NHỚ ĐỆM BỀN VỮNG (LOCALSTORAGE) CHO HÀNG CHỜ & LỊCH SỬ
@@ -664,324 +609,7 @@ function renderPubGlobalZone() {
       </div>
     </div>
 
-    <!-- 2. BIÊN CHẾ PAGE THEO TỪNG ACCOUNT NGUỒN + KHU VÔ GIA CƯ -->
-    <div class="card">
-      <h3 style="margin-bottom:${PUB_ACCOUNT_MATRIX_COLLAPSED ? '0' : '12px'};cursor:pointer;" onclick="PUB_ACCOUNT_MATRIX_COLLAPSED=!PUB_ACCOUNT_MATRIX_COLLAPSED;renderPubGlobalZone();">
-        <span>🗂 Biên chế Page theo từng Account nguồn (${accNames.length} Account · ${totalAssignedPages} Page${homeless.length ? (' · <span style="color:#fbbf24;">🏚 ' + homeless.length + ' Vô gia cư</span>') : ''})</span>
-        <div class="row-inline" onclick="event.stopPropagation();">
-          <button type="button" class="btn btn-amber btn-sm" onclick="deduplicateAllWorkersPages()">🧹 Dọn Page trùng nhóm</button>
-          <button type="button" class="btn btn-green btn-sm" onclick="openRosterMetaModal()">🔗 Kết nối / Cập nhật Token Meta</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="PUB_ACCOUNT_MATRIX_COLLAPSED=!PUB_ACCOUNT_MATRIX_COLLAPSED;renderPubGlobalZone();">${PUB_ACCOUNT_MATRIX_COLLAPSED ? '🔽 Mở rộng' : '🔼 Thu gọn'}</button>
-        </div>
-      </h3>
-      <div style="display:${PUB_ACCOUNT_MATRIX_COLLAPSED ? 'none' : 'block'};">
-        ${(accNames.length || homeless.length) ? `
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px;">
-            ${homelessCardHtml}
-            ${accNames.map(acc => {
-              const list = byAccount[acc];
-              return `
-                <div style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:12px;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:1px dashed var(--border);">
-                    <b style="color:#60a5fa;font-size:13.5px;">👤 ${escapeHtml(acc)}</b>
-                    <div class="row-inline" style="gap:6px;">
-                      <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="openRosterMetaModal('${escapeHtml(acc)}')">🔄 Cập nhật Token</button>
-                      <span class="badge badge-on">${list.length} Page</span>
-                    </div>
-                  </div>
-                  <div style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;">
-                    ${list.map(item => `
-                      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12.5px;padding:5px 8px;background:rgba(30,41,59,0.7);border-radius:6px;">
-                        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(item.pageName)}">
-                          ${item.isCooldown ? '⏳' : (item.enabled ? '🟢' : '🔴')} <b>${escapeHtml(item.pageName)}</b>
-                        </span>
-                        <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;white-space:nowrap;"
-                          onclick="SELECTED_PUB_GAS_ID='${item.workerId}';SELECTED_PUB_PAGE_ID='${escapeHtml(item.pageId)}';$('activePubGasSelect').value='${item.workerId}';renderPubGasWorkspace();">
-                          📅 ${escapeHtml(item.workerName)} ↗
-                        </button>
-                      </div>
-                    `).join('')}
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        ` : '<div style="font-size:12.5px;color:var(--muted);">Chưa có dữ liệu Page nào. Bấm nút <b>🔗 Kết nối / Cập nhật Token Meta</b> ở góc phải thẻ này để nạp biên chế từ Facebook.</div>'}
-      </div>
-    </div>
   `;
-}
-
-function openRosterMetaModal(prefillAccount = '') {
-  const pubWorkers = STATE.workers.filter(isPubGasWorker);
-  if (!pubWorkers.length) {
-    return alert('Bạn cần tạo ít nhất 1 nhân viên Đăng bài ở tab Nhân Sự & GitHub trước.');
-  }
-  $('rosterStepInput').style.display = 'block';
-  $('rosterStepNewPages').style.display = 'none';
-  $('rosterAccountName').value = prefillAccount || '';
-  $('rosterUserToken').value = '';
-  PENDING_NEW_META_PAGES = [];
-  $('modalMetaRoster').classList.add('open');
-}
-
-async function submitRosterMetaScan() {
-  const userTok = $('rosterUserToken').value.trim();
-  if (!userTok) return alert('Vui lòng dán User Access Token của Meta!');
-  const appId = $('rosterAppId').value.trim();
-  const appSecret = $('rosterAppSecret').value.trim();
-  const accName = $('rosterAccountName').value.trim();
-
-  const pubWorkers = STATE.workers.filter(isPubGasWorker);
-  if (!pubWorkers.length) return alert('Chưa có nhân viên Đăng bài nào.');
-
-  const btn = $('btnSubmitRosterMeta');
-  btn.disabled = true;
-  btn.innerText = '⏳ Đang quét & đồng bộ...';
-
-  try {
-    // 1. Gọi Worker bất kỳ để đổi Long-Lived Token & quét danh sách Page từ Meta (chưa ghi vào nhóm nào)
-    const scanRes = await run('apiCallGas', pubWorkers[0].id, {
-      action: 'SCAN_META_ONLY',
-      appId: appId,
-      appSecret: appSecret,
-      metaToken: userTok,
-      accountName: accName
-    });
-
-    if (!scanRes.ok || !Array.isArray(scanRes.pages)) {
-      alert('⚠️ ' + (scanRes.error || 'Không quét được Page từ Meta'));
-      return;
-    }
-
-    const scannedPages = scanRes.pages;
-    const finalAccName = scanRes.accountName || accName || 'Account Meta';
-
-    // 2. Đối chiếu từng Page quét được với biên chế hiện tại (các nhóm làm việc + khu Vô gia cư)
-    const existingWorkerMap = {};
-    pubWorkers.forEach(w => {
-      const st = STATE.gasStates[w.id] || {};
-      (st.pages || []).forEach(p => {
-        existingWorkerMap[String(p.id).trim()] = { workerId: w.id, workerName: w.name, oldPage: p };
-      });
-    });
-
-    const homelessMap = {};
-    (STATE.homelessPages || []).forEach(hp => {
-      homelessMap[String(hp.id).trim()] = hp;
-    });
-
-    const updatesByWorker = {};
-    const updatesHomeless = [];
-    const brandNewPages = [];
-    let updatedExistingCount = 0;
-
-    scannedPages.forEach(sp => {
-      const pid = String(sp.id).trim();
-      if (existingWorkerMap[pid]) {
-        const info = existingWorkerMap[pid];
-        if (!updatesByWorker[info.workerId]) updatesByWorker[info.workerId] = [];
-        updatesByWorker[info.workerId].push(Object.assign({}, info.oldPage, {
-          name: sp.name,
-          token: sp.token,
-          sourceAccount: finalAccName
-        }));
-        updatedExistingCount++;
-      } else if (homelessMap[pid]) {
-        updatesHomeless.push({
-          id: pid,
-          name: sp.name,
-          token: sp.token,
-          sourceAccount: finalAccName
-        });
-        updatedExistingCount++;
-      } else {
-        brandNewPages.push({
-          id: pid,
-          name: sp.name,
-          token: sp.token,
-          sourceAccount: finalAccName
-        });
-      }
-    });
-
-    // 3. Tự động cập nhật Token mới ngay tại chỗ cho toàn bộ Page cũ (đồng thời dọn sạch bản trùng nếu từng lọt sang nhóm khác)
-    const wIdsToUpdate = Object.keys(updatesByWorker);
-    for (let i = 0; i < wIdsToUpdate.length; i++) {
-      const wid = wIdsToUpdate[i];
-      const keepIds = updatesByWorker[wid].map(p => String(p.id));
-      for (let j = 0; j < pubWorkers.length; j++) {
-        const otherId = pubWorkers[j].id;
-        if (otherId === wid) continue;
-        const otherPages = ((STATE.gasStates[otherId] || {}).pages || []).map(p => String(p.id));
-        const dupIds = keepIds.filter(id => otherPages.includes(id));
-        if (dupIds.length) {
-          await run('apiCallGas', otherId, { action: 'BULK_PAGE_ACTION', subAction: 'DELETE', pageIds: dupIds });
-        }
-      }
-      await run('apiCallGas', wid, {
-        action: 'IMPORT_PAGES_RAW',
-        pages: updatesByWorker[wid]
-      });
-    }
-    if (updatesHomeless.length) {
-      await run('apiUpsertHomelessPages', updatesHomeless);
-    }
-
-    PUB_ACCOUNT_MATRIX_COLLAPSED = false;
-
-    // 4. Nếu có Page mới -> chuyển sang Bước 2 cho phép chọn nhóm hoặc để Vô gia cư
-    if (brandNewPages.length) {
-      PENDING_NEW_META_PAGES = brandNewPages;
-      $('rosterStepInput').style.display = 'none';
-      $('rosterStepNewPages').style.display = 'block';
-      $('rosterSyncSummary').innerHTML = `✅ Tài khoản <b>${escapeHtml(finalAccName)}</b>: Đã tự động cập nhật Token mới cho <b>${updatedExistingCount} Page cũ</b>.`;
-      $('rosterNewCount').innerText = brandNewPages.length;
-
-      $('rosterNewPagesList').innerHTML = brandNewPages.map((np, idx) => `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;background:var(--card2);border:1px solid var(--border);border-radius:8px;">
-          <div style="overflow:hidden;">
-            <b style="font-size:13px;">${escapeHtml(np.name)}</b>
-            <small style="color:var(--muted);display:block;">ID: ${escapeHtml(np.id)}</small>
-          </div>
-          <select id="newPgTarget_${idx}" style="width:210px;font-weight:600;">
-            <option value="">🏚 Vô gia cư (Chưa phân nhóm)</option>
-            ${pubWorkers.map(w => `<option value="${w.id}">📅 Đưa vào: ${escapeHtml(w.name)}</option>`).join('')}
-          </select>
-        </div>
-      `).join('');
-
-      await loadAll();
-    } else {
-      closeModal('modalMetaRoster');
-      alert(`✅ Tài khoản ${finalAccName}: Đã cập nhật Token vĩnh viễn mới cho toàn bộ ${updatedExistingCount} Page hiện có (không phát sinh Page mới).`);
-      await loadAll();
-    }
-  } catch (e) {
-    alert('❌ Lỗi quét Meta: ' + (e.message || e));
-  } finally {
-    btn.disabled = false;
-    btn.innerText = '🔍 Quét & Cập Nhật Token';
-  }
-}
-
-async function confirmNewPagesAssignment() {
-  if (!PENDING_NEW_META_PAGES.length) return closeModal('modalMetaRoster');
-  const btn = $('btnConfirmNewPages');
-  btn.disabled = true;
-  btn.innerText = '⏳ Đang lưu phân nhóm...';
-
-  try {
-    const pubWorkers = STATE.workers.filter(isPubGasWorker);
-    const byWorker = {};
-    const toHomeless = [];
-
-    PENDING_NEW_META_PAGES.forEach((pg, idx) => {
-      const sel = $('newPgTarget_' + idx);
-      const targetWid = sel ? sel.value : '';
-      if (targetWid) {
-        const w = pubWorkers.find(x => x.id === targetWid);
-        if (!byWorker[targetWid]) byWorker[targetWid] = [];
-        byWorker[targetWid].push({
-          id: pg.id,
-          name: pg.name,
-          token: pg.token,
-          group: w ? w.name : 'Mặc định',
-          sourceAccount: pg.sourceAccount,
-          enabled: true
-        });
-      } else {
-        toHomeless.push(pg);
-      }
-    });
-
-    const wIds = Object.keys(byWorker);
-    for (let i = 0; i < wIds.length; i++) {
-      const targetWid = wIds[i];
-      const movingIds = byWorker[targetWid].map(p => String(p.id));
-      for (let j = 0; j < pubWorkers.length; j++) {
-        const otherId = pubWorkers[j].id;
-        if (otherId === targetWid) continue;
-        const otherPages = ((STATE.gasStates[otherId] || {}).pages || []).map(p => String(p.id));
-        const dupIds = movingIds.filter(id => otherPages.includes(id));
-        if (dupIds.length) {
-          await run('apiCallGas', otherId, { action: 'BULK_PAGE_ACTION', subAction: 'DELETE', pageIds: dupIds });
-        }
-      }
-      await run('apiCallGas', targetWid, { action: 'IMPORT_PAGES_RAW', pages: byWorker[targetWid] });
-    }
-    if (toHomeless.length) {
-      await run('apiUpsertHomelessPages', toHomeless);
-    }
-
-    PENDING_NEW_META_PAGES = [];
-    closeModal('modalMetaRoster');
-    PUB_ACCOUNT_MATRIX_COLLAPSED = false;
-    alert('✅ Đã phân bổ xong các Page mới!');
-    await loadAll();
-  } catch (e) {
-    alert('❌ Lỗi lưu phân nhóm: ' + (e.message || e));
-  } finally {
-    btn.disabled = false;
-    btn.innerText = '💾 Xác Nhận Lưu Các Page Mới';
-  }
-}
-
-async function deduplicateAllWorkersPages() {
-  const pubWorkers = STATE.workers.filter(isPubGasWorker);
-  const seen = {};
-  const delByWorker = {};
-  let dupTotal = 0;
-
-  pubWorkers.forEach(w => {
-    const pages = ((STATE.gasStates[w.id] || {}).pages || []);
-    pages.forEach(p => {
-      const pid = String(p.id || '').trim();
-      if (!pid) return;
-      if (seen[pid]) {
-        if (!delByWorker[w.id]) delByWorker[w.id] = [];
-        delByWorker[w.id].push(pid);
-        dupTotal++;
-      } else {
-        seen[pid] = w.name;
-      }
-    });
-  });
-
-  if (!dupTotal) {
-    return alert('✅ Hệ thống sạch hoàn toàn — không có Page nào bị trùng giữa các nhóm!');
-  }
-  if (!confirm('Phát hiện ' + dupTotal + ' bản Page bị trùng lặp giữa các nhóm. Tự động giữ lại 1 bản gốc và xóa toàn bộ bản trùng?')) return;
-
-  try {
-    const wIds = Object.keys(delByWorker);
-    for (let i = 0; i < wIds.length; i++) {
-      await run('apiCallGas', wIds[i], { action: 'BULK_PAGE_ACTION', subAction: 'DELETE', pageIds: delByWorker[wIds[i]] });
-    }
-    alert('✅ Đã dọn sạch ' + dupTotal + ' bản Page bị trùng!');
-    await loadAll();
-  } catch (e) {
-    alert('❌ Lỗi dọn trùng: ' + (e.message || e));
-  }
-}
-
-async function assignHomelessNow(pageId) {
-  const sel = $('hlAssign_' + pageId);
-  const targetWid = sel ? sel.value : '';
-  if (!targetWid) return alert('Vui lòng chọn nhóm làm việc muốn đưa Page này vào!');
-  try {
-    const res = await run('apiAssignHomelessPage', pageId, targetWid);
-    if (!res.ok) return alert('⚠️ ' + (res.error || 'Lỗi chuyển nhóm'));
-    await loadAll();
-  } catch (e) { alert('Lỗi: ' + (e.message || e)); }
-}
-
-async function deleteHomelessNow(pageId) {
-  if (!confirm('Xóa Page này khỏi danh sách Vô gia cư?')) return;
-  try {
-    await run('apiAssignHomelessPage', pageId, '');
-    await loadAll();
-  } catch (e) { alert('Lỗi: ' + (e.message || e)); }
 }
 
 async function saveGlobalPubSettings() {
@@ -1108,7 +736,7 @@ function renderPubGasWorkspace(skipQueueAutoFetch = false) {
           </div>
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <button class="btn btn-green btn-sm" onclick="openAddPageModal('${gas.id}', '${escapeHtml(gas.name)}', 'PUBLISH')">➕ Thêm Page từ TXT</button>
+            <button class="btn btn-green btn-sm" onclick="openAddPageModal('${gas.id}', '${escapeHtml(gas.name)}', 'PUBLISH')">➕ Thêm Page (TXT / Meta)</button>
             <button class="btn btn-ghost btn-sm" onclick="bulkPageFor('${gas.id}', '.pub-pg-chk', 'TOGGLE')">🔄 Bật / Tắt Page đã tích</button>
             <button class="btn btn-ghost btn-sm" onclick="bulkPagePromptFor('${gas.id}', '.pub-pg-chk', 'GROUP', 'Nhập tên Group hoặc tên nhóm khác:')">📁 Đổi Group / Chuyển nhóm</button>
             <button class="btn btn-ghost btn-sm" onclick="bulkPagePromptFor('${gas.id}', '.pub-pg-chk', 'ACCOUNT', 'Nhập tên Account Facebook nguồn:')">👤 Gán Account nguồn</button>
@@ -1568,7 +1196,7 @@ function openAddPageModal(gasId, gasName, role = 'PUBLISH') {
   $('modalTargetGasId').value = gasId;
   $('modalTargetRole').value = role;
   $('modalGasName').innerText = gasName;
-  const showMeta = (role === 'COMMENT');
+  const showMeta = true;
   $('modalMetaCommentSection').style.display = showMeta ? 'block' : 'none';
   $('btnCloseTxtOnly').style.display = showMeta ? 'none' : 'inline-flex';
   $('modalAddPage').classList.add('open');
