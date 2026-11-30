@@ -676,13 +676,13 @@ async function submitRosterMetaScan() {
     pubWorkers.forEach(w => {
       const st = STATE.gasStates[w.id] || {};
       (st.pages || []).forEach(p => {
-        existingWorkerMap[String(p.id)] = { workerId: w.id, workerName: w.name, oldPage: p };
+        existingWorkerMap[String(p.id).trim()] = { workerId: w.id, workerName: w.name, oldPage: p };
       });
     });
 
     const homelessMap = {};
     (STATE.homelessPages || []).forEach(hp => {
-      homelessMap[String(hp.id)] = hp;
+      homelessMap[String(hp.id).trim()] = hp;
     });
 
     const updatesByWorker = {};
@@ -691,7 +691,7 @@ async function submitRosterMetaScan() {
     let updatedExistingCount = 0;
 
     scannedPages.forEach(sp => {
-      const pid = String(sp.id);
+      const pid = String(sp.id).trim();
       if (existingWorkerMap[pid]) {
         const info = existingWorkerMap[pid];
         if (!updatesByWorker[info.workerId]) updatesByWorker[info.workerId] = [];
@@ -719,10 +719,20 @@ async function submitRosterMetaScan() {
       }
     });
 
-    // 3. Tự động cập nhật Token mới ngay tại chỗ cho toàn bộ Page cũ
+    // 3. Tự động cập nhật Token mới ngay tại chỗ cho toàn bộ Page cũ (đồng thời dọn sạch bản trùng nếu từng lọt sang nhóm khác)
     const wIdsToUpdate = Object.keys(updatesByWorker);
     for (let i = 0; i < wIdsToUpdate.length; i++) {
       const wid = wIdsToUpdate[i];
+      const keepIds = updatesByWorker[wid].map(p => String(p.id));
+      for (let j = 0; j < pubWorkers.length; j++) {
+        const otherId = pubWorkers[j].id;
+        if (otherId === wid) continue;
+        const otherPages = ((STATE.gasStates[otherId] || {}).pages || []).map(p => String(p.id));
+        const dupIds = keepIds.filter(id => otherPages.includes(id));
+        if (dupIds.length) {
+          await run('apiCallGas', otherId, { action: 'BULK_PAGE_ACTION', subAction: 'DELETE', pageIds: dupIds });
+        }
+      }
       await run('apiCallGas', wid, {
         action: 'IMPORT_PAGES_RAW',
         pages: updatesByWorker[wid]
@@ -801,7 +811,18 @@ async function confirmNewPagesAssignment() {
 
     const wIds = Object.keys(byWorker);
     for (let i = 0; i < wIds.length; i++) {
-      await run('apiCallGas', wIds[i], { action: 'IMPORT_PAGES_RAW', pages: byWorker[wIds[i]] });
+      const targetWid = wIds[i];
+      const movingIds = byWorker[targetWid].map(p => String(p.id));
+      for (let j = 0; j < pubWorkers.length; j++) {
+        const otherId = pubWorkers[j].id;
+        if (otherId === targetWid) continue;
+        const otherPages = ((STATE.gasStates[otherId] || {}).pages || []).map(p => String(p.id));
+        const dupIds = movingIds.filter(id => otherPages.includes(id));
+        if (dupIds.length) {
+          await run('apiCallGas', otherId, { action: 'BULK_PAGE_ACTION', subAction: 'DELETE', pageIds: dupIds });
+        }
+      }
+      await run('apiCallGas', targetWid, { action: 'IMPORT_PAGES_RAW', pages: byWorker[targetWid] });
     }
     if (toHomeless.length) {
       await run('apiUpsertHomelessPages', toHomeless);
