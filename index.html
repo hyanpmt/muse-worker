@@ -89,9 +89,22 @@
   .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; max-width: 720px; width: 100%; padding: 20px; max-height: 90vh; overflow-y: auto; }
   .spin { display: inline-block; animation: spin 1s linear infinite; }
   @keyframes spin { 100% { transform: rotate(360deg); } }
+  #topSyncBar {
+    position: fixed; top: 0; left: 0; height: 3px; width: 0%;
+    background: linear-gradient(90deg, #3b82f6, #10b981); z-index: 999;
+    transition: width 0.25s ease, opacity 0.25s ease; opacity: 0;
+  }
+  .toast-msg {
+    position: fixed; bottom: 18px; right: 18px; background: #0f172a; color: #f1f5f9;
+    border: 1px solid var(--green); padding: 10px 15px; border-radius: 10px;
+    font-size: 13px; font-weight: 600; z-index: 999; box-shadow: 0 8px 24px rgba(0,0,0,.45);
+    animation: fadeInUp .2s ease;
+  }
+  @keyframes fadeInUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
 </style>
 </head>
 <body>
+<div id="topSyncBar"></div>
 
 <div class="topbar">
   <div class="brand">🏢 CEO Command Center</div>
@@ -102,7 +115,10 @@
     <button class="tab-btn" onclick="switchTab('team', this)">👥 Nhân Sự & GitHub</button>
     <button class="tab-btn" onclick="switchTab('pub', this); loadPubTab(false);">📤 Lịch Sử Đăng & Backup</button>
   </div>
-  <button class="btn btn-ghost btn-sm" onclick="loadAll()">🔄 Tải lại cấu hình</button>
+  <div class="row-inline" style="gap:8px;">
+    <span id="syncStatusPill" style="font-size:11.5px;color:var(--muted);"></span>
+    <button id="btnReloadAll" class="btn btn-ghost btn-sm" onclick="loadAll(true)">🔄 Làm mới dữ liệu</button>
+  </div>
 </div>
 
 <div class="container">
@@ -444,38 +460,107 @@ function isCmtGasWorker(w) {
   return w && w.type === 'GAS' && w.role !== 'PUBLISH';
 }
 
-async function loadAll() {
+const STORAGE_STATE_KEY = 'CEO_DASHBOARD_STATE_V1';
+
+function setSyncLoading(active, label = '') {
+  const bar = $('topSyncBar');
+  const pill = $('syncStatusPill');
+  const btn = $('btnReloadAll');
+  if (bar) {
+    if (active) {
+      bar.style.opacity = '1';
+      bar.style.width = '72%';
+    } else {
+      bar.style.width = '100%';
+      setTimeout(() => { bar.style.opacity = '0'; bar.style.width = '0%'; }, 250);
+    }
+  }
+  if (pill) pill.innerText = label;
+  if (btn) btn.disabled = active;
+}
+
+function showToast(msg) {
+  const old = document.querySelector('.toast-msg');
+  if (old) old.remove();
+  const el = document.createElement('div');
+  el.className = 'toast-msg';
+  el.innerText = msg;
+  document.body.appendChild(el);
+  setTimeout(() => { if (el.parentNode) el.remove(); }, 2800);
+}
+
+function applyStateToUI(skipQueueAutoFetch = false) {
+  if (!Array.isArray(STATE.homelessPages)) STATE.homelessPages = [];
+  const pubGasList = (STATE.workers || []).filter(isPubGasWorker);
+  const cmtGasList = (STATE.workers || []).filter(isCmtGasWorker);
+
+  if (!SELECTED_PUB_GAS_ID || !pubGasList.some(g => g.id === SELECTED_PUB_GAS_ID)) {
+    SELECTED_PUB_GAS_ID = pubGasList.length ? pubGasList[0].id : '';
+  }
+  if (!SELECTED_CMT_GAS_ID || !cmtGasList.some(g => g.id === SELECTED_CMT_GAS_ID)) {
+    SELECTED_CMT_GAS_ID = cmtGasList.length ? cmtGasList[0].id : '';
+  }
+
+  $('activePubGasSelect').innerHTML = pubGasList.length
+    ? pubGasList.map(g => `<option value="${g.id}" ${g.id === SELECTED_PUB_GAS_ID ? 'selected' : ''}>📅 ${escapeHtml(g.name)}</option>`).join('')
+    : '<option value="">-- Chưa gán nhân viên Đăng bài --</option>';
+
+  $('activeCmtGasSelect').innerHTML = cmtGasList.length
+    ? cmtGasList.map(g => `<option value="${g.id}" ${g.id === SELECTED_CMT_GAS_ID ? 'selected' : ''}>💬 ${escapeHtml(g.name)}</option>`).join('')
+    : '<option value="">-- Chưa gán nhân viên Comment --</option>';
+
+  renderPubGlobalZone();
+  renderPubGasWorkspace(skipQueueAutoFetch);
+  renderCmtGasWorkspace();
+  renderChatSelectors();
+  renderTeamTable();
+
+  $('ghUser').value = (STATE.sysConfig && STATE.sysConfig.ghUser) || '';
+  $('ghRepo').value = (STATE.sysConfig && STATE.sysConfig.ghRepo) || '';
+  $('ghToken').placeholder = (STATE.sysConfig && STATE.sysConfig.ghToken) ? ('Đã lưu: ' + STATE.sysConfig.ghToken) : 'Dán mã ghp_...';
+}
+
+function bootFromLocalCache() {
   try {
-    STATE = await run('apiLoadDashboard');
-    if (!Array.isArray(STATE.homelessPages)) STATE.homelessPages = [];
-    const pubGasList = STATE.workers.filter(isPubGasWorker);
-    const cmtGasList = STATE.workers.filter(isCmtGasWorker);
-
-    if (!SELECTED_PUB_GAS_ID || !pubGasList.some(g => g.id === SELECTED_PUB_GAS_ID)) {
-      SELECTED_PUB_GAS_ID = pubGasList.length ? pubGasList[0].id : '';
+    const raw = localStorage.getItem(STORAGE_STATE_KEY);
+    if (!raw) return false;
+    const cached = JSON.parse(raw);
+    if (cached && Array.isArray(cached.workers)) {
+      STATE = cached;
+      applyStateToUI(true);
+      return true;
     }
-    if (!SELECTED_CMT_GAS_ID || !cmtGasList.some(g => g.id === SELECTED_CMT_GAS_ID)) {
-      SELECTED_CMT_GAS_ID = cmtGasList.length ? cmtGasList[0].id : '';
+  } catch (_) {}
+  return false;
+}
+
+async function refreshSingleGasState(gasId) {
+  if (!gasId) return;
+  setSyncLoading(true, '⏳ Đang cập nhật nhóm...');
+  try {
+    const res = await run('apiCallGas', gasId, { action: 'GET_FULL_STATE' });
+    if (res && res.ok) {
+      STATE.gasStates[gasId] = res;
+      try { localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(STATE)); } catch (_) {}
+      applyStateToUI(false);
     }
+  } finally {
+    setSyncLoading(false, '');
+  }
+}
 
-    $('activePubGasSelect').innerHTML = pubGasList.length
-      ? pubGasList.map(g => `<option value="${g.id}" ${g.id === SELECTED_PUB_GAS_ID ? 'selected' : ''}>📅 ${escapeHtml(g.name)}</option>`).join('')
-      : '<option value="">-- Chưa gán nhân viên Đăng bài --</option>';
-
-    $('activeCmtGasSelect').innerHTML = cmtGasList.length
-      ? cmtGasList.map(g => `<option value="${g.id}" ${g.id === SELECTED_CMT_GAS_ID ? 'selected' : ''}>💬 ${escapeHtml(g.name)}</option>`).join('')
-      : '<option value="">-- Chưa gán nhân viên Comment --</option>';
-
-    renderPubGlobalZone();
-    renderPubGasWorkspace();
-    renderCmtGasWorkspace();
-    renderChatSelectors();
-    renderTeamTable();
-
-    $('ghUser').value = STATE.sysConfig.ghUser || '';
-    $('ghRepo').value = STATE.sysConfig.ghRepo || '';
-    $('ghToken').placeholder = STATE.sysConfig.ghToken ? ('Đã lưu: ' + STATE.sysConfig.ghToken) : 'Dán mã ghp_...';
+async function loadAll(isManual = false) {
+  setSyncLoading(true, '⏳ Đang đồng bộ...');
+  try {
+    const fresh = await run('apiLoadDashboard');
+    STATE = fresh;
+    try { localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(STATE)); } catch (_) {}
+    applyStateToUI(false);
+    const nowTime = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    setSyncLoading(false, '🟢 Đồng bộ lúc ' + nowTime);
+    if (isManual) showToast('✅ Đã làm mới toàn bộ dữ liệu!');
   } catch (e) {
+    setSyncLoading(false, '⚠️ Lỗi đồng bộ');
     alert('Lỗi tải dữ liệu: ' + (e.message || e));
   }
 }
@@ -933,7 +1018,7 @@ function onSelectPubPage(gasId, pageId) {
   }
 }
 
-function renderPubGasWorkspace() {
+function renderPubGasWorkspace(skipQueueAutoFetch = false) {
   const pubWorkers = STATE.workers.filter(isPubGasWorker);
   const gas = pubWorkers.find(w => w.id === SELECTED_PUB_GAS_ID);
   if (!gas) {
@@ -1074,7 +1159,7 @@ function renderPubGasWorkspace() {
     </div>
   `;
 
-  if (SELECTED_PUB_PAGE_ID && !qData) {
+  if (SELECTED_PUB_PAGE_ID && !qData && !skipQueueAutoFetch) {
     loadPubPageQueue(gas.id, SELECTED_PUB_PAGE_ID);
   }
 }
@@ -1241,11 +1326,17 @@ async function savePubPageSchedule(gasId) {
     postSlots: $('pubPostSlots').value.trim(),
     cycleStartTimes: $('pubPostSlots').value.trim()
   };
+  setSyncLoading(true, '⏳ Đang lưu khung giờ...');
   try {
     const res = await run('apiCallGas', gasId, { action: 'SAVE_PAGE_CONFIG', config: cfg });
-    alert(res.ok ? '✅ Đã lưu khung giờ riêng cho Reels & Bài viết!' : ('⚠️ ' + (res.error || 'Lỗi')));
-    await loadAll();
-  } catch (e) { alert('Lỗi: ' + (e.message || e)); }
+    if (res.ok) {
+      await refreshSingleGasState(gasId);
+      showToast('✅ Đã lưu khung giờ riêng cho Reels & Bài viết!');
+    } else {
+      setSyncLoading(false, '');
+      alert('⚠️ ' + (res.error || 'Lỗi'));
+    }
+  } catch (e) { setSyncLoading(false, ''); alert('Lỗi: ' + (e.message || e)); }
 }
 
 async function runPubCycleNow(gasId, pageId) {
@@ -1465,10 +1556,12 @@ function renderCmtGasWorkspace() {
 // HÀM DÙNG CHUNG CHO CẢ 2 TAB GAS
 // ============================================================================
 async function toggleGas247For(gasId, enable) {
+  setSyncLoading(true, '⏳ Đang bật/tắt 24/24...');
   try {
     await run('apiCallGas', gasId, { action: 'TOGGLE_247', enable });
-    await loadAll();
-  } catch (e) { alert('Lỗi: ' + (e.message || e)); }
+    await refreshSingleGasState(gasId);
+    showToast(enable ? '🟢 Đã BẬT tự động 24/24!' : '⏸ Đã TẮT tự động 24/24!');
+  } catch (e) { setSyncLoading(false, ''); alert('Lỗi: ' + (e.message || e)); }
 }
 
 function openAddPageModal(gasId, gasName, role = 'PUBLISH') {
@@ -2053,7 +2146,8 @@ async function saveSys() {
 
 onTypeChange();
 renderSavedChat();
-loadAll();
+bootFromLocalCache();
+loadAll(false);
 </script>
 </body>
 </html>
