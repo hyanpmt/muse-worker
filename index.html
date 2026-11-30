@@ -584,6 +584,7 @@ function renderPubGlobalZone() {
       <h3 style="margin-bottom:${PUB_ACCOUNT_MATRIX_COLLAPSED ? '0' : '12px'};cursor:pointer;" onclick="PUB_ACCOUNT_MATRIX_COLLAPSED=!PUB_ACCOUNT_MATRIX_COLLAPSED;renderPubGlobalZone();">
         <span>🗂 Biên chế Page theo từng Account nguồn (${accNames.length} Account · ${totalAssignedPages} Page${homeless.length ? (' · <span style="color:#fbbf24;">🏚 ' + homeless.length + ' Vô gia cư</span>') : ''})</span>
         <div class="row-inline" onclick="event.stopPropagation();">
+          <button type="button" class="btn btn-amber btn-sm" onclick="deduplicateAllWorkersPages()">🧹 Dọn Page trùng nhóm</button>
           <button type="button" class="btn btn-green btn-sm" onclick="openRosterMetaModal()">🔗 Kết nối / Cập nhật Token Meta</button>
           <button type="button" class="btn btn-ghost btn-sm" onclick="PUB_ACCOUNT_MATRIX_COLLAPSED=!PUB_ACCOUNT_MATRIX_COLLAPSED;renderPubGlobalZone();">${PUB_ACCOUNT_MATRIX_COLLAPSED ? '🔽 Mở rộng' : '🔼 Thu gọn'}</button>
         </div>
@@ -838,6 +839,44 @@ async function confirmNewPagesAssignment() {
   } finally {
     btn.disabled = false;
     btn.innerText = '💾 Xác Nhận Lưu Các Page Mới';
+  }
+}
+
+async function deduplicateAllWorkersPages() {
+  const pubWorkers = STATE.workers.filter(isPubGasWorker);
+  const seen = {};
+  const delByWorker = {};
+  let dupTotal = 0;
+
+  pubWorkers.forEach(w => {
+    const pages = ((STATE.gasStates[w.id] || {}).pages || []);
+    pages.forEach(p => {
+      const pid = String(p.id || '').trim();
+      if (!pid) return;
+      if (seen[pid]) {
+        if (!delByWorker[w.id]) delByWorker[w.id] = [];
+        delByWorker[w.id].push(pid);
+        dupTotal++;
+      } else {
+        seen[pid] = w.name;
+      }
+    });
+  });
+
+  if (!dupTotal) {
+    return alert('✅ Hệ thống sạch hoàn toàn — không có Page nào bị trùng giữa các nhóm!');
+  }
+  if (!confirm('Phát hiện ' + dupTotal + ' bản Page bị trùng lặp giữa các nhóm. Tự động giữ lại 1 bản gốc và xóa toàn bộ bản trùng?')) return;
+
+  try {
+    const wIds = Object.keys(delByWorker);
+    for (let i = 0; i < wIds.length; i++) {
+      await run('apiCallGas', wIds[i], { action: 'BULK_PAGE_ACTION', subAction: 'DELETE', pageIds: delByWorker[wIds[i]] });
+    }
+    alert('✅ Đã dọn sạch ' + dupTotal + ' bản Page bị trùng!');
+    await loadAll();
+  } catch (e) {
+    alert('❌ Lỗi dọn trùng: ' + (e.message || e));
   }
 }
 
