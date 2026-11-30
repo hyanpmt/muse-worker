@@ -1,0 +1,1844 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CEO Command Center — Quản Lý Toàn Diện</title>
+<style>
+  :root {
+    --bg: #0f172a; --card: #1e293b; --card2: #0b1220; --border: #334155;
+    --text: #f1f5f9; --muted: #94a3b8; --primary: #3b82f6; --green: #10b981;
+    --red: #ef4444; --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  .topbar {
+    background: var(--card2); border-bottom: 1px solid var(--border);
+    padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 10px;
+    align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 20;
+  }
+  .brand { font-weight: 800; font-size: 16px; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tab-btn {
+    background: var(--card); color: var(--muted); border: 1px solid var(--border);
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px;
+  }
+  .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .container { max-width: 1260px; margin: 16px auto; padding: 0 16px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .card h3 { margin: 0 0 12px; font-size: 15px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(370px, 1fr)); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; font-weight: 600; }
+  input, select, textarea {
+    width: 100%; background: var(--card2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; outline: none;
+  }
+  input[type="checkbox"], input[type="radio"] { width: auto; }
+  input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+  .btn {
+    background: var(--primary); color: #fff; border: none; border-radius: 8px;
+    padding: 8px 13px; font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-green { background: var(--green); }
+  .btn-red { background: var(--red); }
+  .btn-amber { background: var(--amber); color: #000; }
+  .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .row-inline { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+  /* CHAT */
+  .chat-wrap { display: flex; flex-direction: column; height: calc(100vh - 105px); min-height: 540px; }
+  .chat-header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .chat-box { flex: 1; overflow-y: auto; padding: 14px 6px; display: flex; flex-direction: column; gap: 14px; }
+  .msg {
+    max-width: 92%; padding: 12px 16px; border-radius: 14px; font-size: 14px; line-height: 1.6;
+    white-space: pre-wrap; word-wrap: break-word; overflow-wrap: anywhere;
+  }
+  .msg.user { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-right-radius: 4px; }
+  .msg.ai { align-self: flex-start; background: var(--card2); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .msg-body { white-space: pre-wrap; word-break: break-word; }
+  .msg-meta { font-size: 11.5px; opacity: 0.75; margin-bottom: 6px; font-weight: 700; display: flex; justify-content: space-between; gap: 12px; }
+  .msg-actions { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chat-input-bar { display: flex; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .chat-input-bar textarea { height: 56px; resize: none; }
+
+  /* PAGE LIST & TABLES */
+  .page-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; background: var(--card2); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; font-size: 13px;
+  }
+  .badge { padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+  .badge-on { background: rgba(16,185,129,.2); color: #34d399; }
+  .badge-off { background: rgba(239,68,68,.2); color: #f87171; }
+  .badge-warn { background: rgba(245,158,11,.2); color: #fbbf24; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-size: 12px; }
+  tr.clickable:hover { background: rgba(59,130,246,.14); cursor: pointer; }
+
+  /* MODAL */
+  .modal-bg {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 50;
+    align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; max-width: 660px; width: 100%; padding: 20px; max-height: 90vh; overflow-y: auto; }
+  .spin { display: inline-block; animation: spin 1s linear infinite; }
+  @keyframes spin { 100% { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">🏢 CEO Command Center</div>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('pubmgr', this)">📅 Đăng Bài</button>
+    <button class="tab-btn" onclick="switchTab('cmt', this)">💬 Comment</button>
+    <button class="tab-btn" onclick="switchTab('chat', this)">🤖 Chat AI & Giao Việc</button>
+    <button class="tab-btn" onclick="switchTab('team', this)">👥 Nhân Sự & GitHub</button>
+    <button class="tab-btn" onclick="switchTab('pub', this); loadPubTab(false);">📤 Lịch Sử Đăng & Backup</button>
+  </div>
+  <button class="btn btn-ghost btn-sm" onclick="loadAll()">🔄 Tải lại cấu hình</button>
+</div>
+
+<div class="container">
+
+  <!-- TAB 1: ĐĂNG BÀI (CẤU HÌNH CHUNG CEO TỔNG + BIÊN CHẾ ACCOUNT & KẾT NỐI META + WORKSPACE TỪNG NHÓM) -->
+  <div id="tab-pubmgr" class="panel active">
+    <div id="pubGlobalZone"></div>
+
+    <div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+      <div class="row-inline">
+        <span style="font-weight:700;font-size:14px;">📅 Nhóm làm việc Đăng bài:</span>
+        <select id="activePubGasSelect" onchange="onSelectPubGas()" style="width:250px;font-weight:700;"></select>
+      </div>
+      <div id="pubGasQuickBadges" class="row-inline"></div>
+    </div>
+
+    <div id="pubGasWorkspace"></div>
+  </div>
+
+  <!-- TAB 2: COMMENT -->
+  <div id="tab-cmt" class="panel">
+    <div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+      <div class="row-inline">
+        <span style="font-weight:700;font-size:14px;">💬 Nhân viên Comment:</span>
+        <select id="activeCmtGasSelect" onchange="onSelectCmtGas()" style="width:250px;font-weight:700;"></select>
+      </div>
+      <div id="cmtGasQuickBadges" class="row-inline"></div>
+    </div>
+    <div id="cmtGasWorkspace"></div>
+  </div>
+
+  <!-- TAB 3: CHAT AI & GIAO VIỆC -->
+  <div id="tab-chat" class="panel">
+    <div class="card chat-wrap">
+      <div class="chat-header">
+        <div class="row-inline">
+          <span style="font-size:13px;font-weight:700;">🤖 Gửi cho:</span>
+          <select id="chatWorker" style="width:250px;"></select>
+        </div>
+        <div id="gasTargetsBox" class="row-inline" style="font-size:12px;"></div>
+        <button class="btn btn-ghost btn-sm" onclick="clearChatHistory()">🗑 Xóa chat</button>
+      </div>
+      <div id="chatBox" class="chat-box"></div>
+      <div class="chat-input-bar">
+        <textarea id="chatPrompt" placeholder="Nhập yêu cầu cho AI (Enter để gửi, Shift+Enter xuống dòng)..."></textarea>
+        <button id="btnSendChat" class="btn" onclick="sendChat()" style="height:56px;padding:0 20px;">Gửi ➤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: NHÂN SỰ & GITHUB -->
+  <div id="tab-team" class="panel">
+    <div class="grid-2">
+      <div class="card">
+        <h3>➕ Thêm / Sửa Nhân Viên</h3>
+        <input type="hidden" id="wId">
+        <label>Phân loại kết nối</label>
+        <select id="wType" onchange="onTypeChange()">
+          <option value="GAS">⚙️ Web GAS (Apps Script)</option>
+          <option value="MUSE">🌐 Muse.ai (Máy ảo GitHub)</option>
+          <option value="GEMINI">✨ Google Gemini API</option>
+          <option value="OPENAI">🧠 GPT / Groq / OpenRouter API</option>
+        </select>
+
+        <div id="wrapRole">
+          <label>Nhiệm vụ của nhân viên (Quyết định hiển thị ở Tab nào)</label>
+          <select id="wRole">
+            <option value="PUBLISH">📅 Đăng bài (Hiện ở Tab Đăng Bài)</option>
+            <option value="COMMENT">💬 Comment (Hiện ở Tab Comment)</option>
+          </select>
+        </div>
+
+        <label>Tên gọi ngắn (VD: Nhóm BDS, Nhóm2, Gas1, Gas2, Muse1)</label>
+        <input id="wName" placeholder="VD: Nhóm BDS">
+
+        <label id="lblEnd">Link Web App (/exec) của GAS</label>
+        <textarea id="wEnd" rows="3" placeholder="https://script.google.com/macros/s/.../exec"></textarea>
+
+        <div id="wrapModel" style="display:none;">
+          <label>Chọn Model AI</label>
+          <div style="display:flex;gap:8px;">
+            <select id="wModel"></select>
+            <button type="button" id="btnScanModels" class="btn btn-ghost btn-sm" onclick="scanGeminiModels()" style="white-space:nowrap;">🔍 Quét Model</button>
+          </div>
+        </div>
+
+        <div id="wrapSecret">
+          <label>Mã PIN bảo mật (khớp với MUSE_CEO_2026 trên GAS con)</label>
+          <input id="wSecret" value="MUSE_CEO_2026">
+        </div>
+
+        <div style="margin-top:14px;display:flex;gap:8px;">
+          <button class="btn btn-green" onclick="saveWorker()">💾 Lưu nhân viên</button>
+          <button class="btn btn-ghost" onclick="resetForm()">Hủy / Nhập mới</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>⚙️ Cấu Hình Máy Ảo GitHub (Chạy Muse.ai)</h3>
+        <label>GitHub Username</label>
+        <input id="ghUser" placeholder="hyanpmt">
+        <label>Tên Kho Chứa (Repository)</label>
+        <input id="ghRepo" placeholder="muse-worker">
+        <label>GitHub Personal Access Token (ghp_...)</label>
+        <input id="ghToken" type="password" placeholder="Dán mã ghp_...">
+        <div style="margin-top:14px;">
+          <button class="btn" onclick="saveSys()">💾 Lưu cấu hình GitHub</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>📋 Danh Sách Nhân Sự</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Tên</th>
+            <th>Loại</th>
+            <th>Nhiệm vụ</th>
+            <th>Model / Kết nối</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="teamBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 5: LỊCH SỬ ĐĂNG BÀI & BACKUP -->
+  <div id="tab-pub" class="panel">
+    <div class="card" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">
+      <div>
+        <div style="font-weight:700;font-size:15px;">☁️ Kho Lưu Trữ Lịch Sử & Backup Đăng Bài (Google Drive)</div>
+        <div style="font-size:12.5px;color:var(--muted);margin-top:4px;">
+          Bản sao lưu <code>config.json</code> gần nhất: <b id="pubLastBackup" style="color:var(--green);">Đang tải...</b>
+        </div>
+      </div>
+      <div class="row-inline">
+        <a id="pubDriveLink" href="#" target="_blank" class="btn btn-ghost btn-sm" style="text-decoration:none;">📂 Mở thư mục Drive ↗</a>
+        <button class="btn btn-ghost btn-sm" onclick="copyLatestConfig()">📋 Copy config.json đã sao lưu</button>
+        <button class="btn btn-ghost btn-sm" onclick="backfillOldSlots()">⏱ Quét bù giờ hẹn bài cũ</button>
+        <button class="btn btn-amber btn-sm" onclick="testPubConnection()">🧪 Tạo 1 log JSON thử nghiệm</button>
+        <button class="btn btn-sm" onclick="loadPubTab(true)">🔄 Làm mới từ Drive</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>
+        <span>📋 Nhật ký đăng bài (<span id="pubLogCount">0</span> bài gần nhất — Bấm vào dòng để xem chi tiết)</span>
+        <div class="row-inline">
+          <input id="pubSearchInput" placeholder="Lọc theo tên Page hoặc nội dung..." style="width:240px;padding:5px 9px;" oninput="renderPubLogs()">
+        </div>
+      </h3>
+      <div style="overflow-x:auto;max-height:460px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Hoàn tất hẹn</th>
+              <th>Thời gian đã hẹn</th>
+              <th>Page</th>
+              <th>Loại</th>
+              <th>Thư mục nguồn</th>
+              <th>Nội dung bài đăng</th>
+              <th>Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody id="pubLogBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL 1: KẾT NỐI / CẬP NHẬT TOKEN META THEO ACCOUNT NGUỒN (BIÊN CHẾ) -->
+<div id="modalMetaRoster" class="modal-bg">
+  <div class="modal-box">
+    <h3>🔗 Kết Nối / Cập Nhật Token Meta Theo Account Nguồn</h3>
+    <div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;line-height:1.5;">
+      * Các Page đã có biên chế trong bất kỳ nhóm nào (<b>Nhóm BDS, Nhóm2, Nhóm3...</b>) sẽ tự động được cập nhật Token mới ngay tại nhóm đó.<br>
+      * Các Page mới chưa từng thêm sẽ được nạp vào nhóm tiếp nhận mặc định bên dưới.
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <div>
+        <label style="margin-top:2px;">App ID (để đổi Token vĩnh viễn)</label>
+        <input id="rosterAppId" placeholder="Dán App ID của ứng dụng Meta">
+      </div>
+      <div>
+        <label style="margin-top:2px;">App Secret (để đổi Token vĩnh viễn)</label>
+        <input id="rosterAppSecret" type="password" placeholder="Dán App Secret">
+      </div>
+    </div>
+
+    <label>User Access Token từ Graph API Explorer</label>
+    <input id="rosterUserToken" placeholder="EAAB...">
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <div>
+        <label>Tên Account nguồn (để trống tự lấy tên FB)</label>
+        <input id="rosterAccountName" placeholder="VD: Acc Chính Hoàng">
+      </div>
+      <div>
+        <label>Nhóm tiếp nhận mặc định (nếu có Page mới)</label>
+        <select id="rosterDefaultWorker"></select>
+      </div>
+    </div>
+
+    <div style="margin-top:16px;display:flex;justify-content:space-between;gap:8px;">
+      <button id="btnSubmitRosterMeta" class="btn btn-green" onclick="submitRosterMetaSync()">🔍 Quét & Đồng Bộ Token Vào Biên Chế</button>
+      <button class="btn btn-ghost" onclick="closeModal('modalMetaRoster')">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 2: THÊM PAGE BẰNG TXT CHO NHÓM LÀM VIỆC (VÀ META CHO TAB COMMENT) -->
+<div id="modalAddPage" class="modal-bg">
+  <div class="modal-box">
+    <h3>➕ Thêm Fanpage vào <span id="modalGasName"></span></h3>
+    <input type="hidden" id="modalTargetGasId">
+    <input type="hidden" id="modalTargetRole">
+
+    <label>Thêm Page hàng loạt từ TXT (Định dạng: ID_Page | Tên_Page | Page_Token | Group | Aliases | Tên_Account_Nguồn)</label>
+    <textarea id="bulkPageTxt" rows="5" placeholder="1029384756|Mr Hoàng BDS|EAABsbCS...|Nhóm 1|bds, nhà phố|Acc Chính Hoàng"></textarea>
+    <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;">
+      <button class="btn btn-green" onclick="submitAddPages('TXT')">📥 Thêm từ danh sách TXT</button>
+      <button id="btnCloseTxtOnly" class="btn btn-ghost" onclick="closeModal('modalAddPage')">Đóng</button>
+    </div>
+
+    <div id="modalMetaCommentSection">
+      <hr style="border-color:var(--border);margin:16px 0;">
+      <label>Kết nối tài khoản Meta (Quét toàn bộ Page tự động cho Comment)</label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div><label style="margin-top:2px;">App ID (tùy chọn)</label><input id="metaAppId" placeholder="App ID"></div>
+        <div><label style="margin-top:2px;">App Secret (tùy chọn)</label><input id="metaAppSecret" type="password" placeholder="App Secret"></div>
+      </div>
+      <label>User Access Token</label>
+      <input id="metaUserToken" placeholder="EAAB...">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div><label>Tên Group mặc định (tùy chọn)</label><input id="metaGroupName" placeholder="VD: Nhóm BĐS"></div>
+        <div><label>Tên Account nguồn (tùy chọn)</label><input id="metaAccountName" placeholder="VD: Acc Chính Hoàng"></div>
+      </div>
+      <div style="margin-top:12px;display:flex;justify-content:space-between;">
+        <button class="btn" onclick="submitAddPages('META')">🔍 Quét & Thêm Page từ Meta</button>
+        <button class="btn btn-ghost" onclick="closeModal('modalAddPage')">Đóng</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL XEM CHI TIẾT -->
+<div id="modalHistory" class="modal-bg">
+  <div class="modal-box">
+    <h3>📄 Chi Tiết Bản Ghi</h3>
+    <div id="historyDetailBody" style="font-size:13.5px;line-height:1.6;"></div>
+    <div style="margin-top:16px;text-align:right;">
+      <button class="btn btn-ghost" onclick="closeModal('modalHistory')">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let STATE = { workers: [], gasStates: {}, sysConfig: {} };
+let SELECTED_PUB_GAS_ID = '';
+let SELECTED_PUB_PAGE_ID = '';
+let SELECTED_CMT_GAS_ID = '';
+let SELECTED_CMT_PAGE_ID = '';
+let PUB_GLOBAL_SYS_COLLAPSED = true;
+let PUB_ACCOUNT_MATRIX_COLLAPSED = false;
+
+// ============================================================================
+// BỘ NHỚ ĐỆM BỀN VỮNG (LOCALSTORAGE) CHO HÀNG CHỜ & LỊCH SỬ
+// ============================================================================
+const STORAGE_QUEUE_KEY = 'CEO_PUB_QUEUE_CACHE_V1';
+const STORAGE_PUBLOGS_KEY = 'CEO_PUB_LOGS_CACHE_V1';
+
+let PUB_QUEUE_CACHE = {};
+try { PUB_QUEUE_CACHE = JSON.parse(localStorage.getItem(STORAGE_QUEUE_KEY) || '{}'); } catch (_) {}
+
+function saveQueueCacheStorage() {
+  try { localStorage.setItem(STORAGE_QUEUE_KEY, JSON.stringify(PUB_QUEUE_CACHE)); } catch (_) {}
+}
+
+let PUB_LOGS = [];
+let PUB_META_INFO = { lastBackupAt: 'Chưa tải', folderUrl: '' };
+try {
+  const savedPub = JSON.parse(localStorage.getItem(STORAGE_PUBLOGS_KEY) || '{}');
+  if (Array.isArray(savedPub.logs)) PUB_LOGS = savedPub.logs;
+  if (savedPub.meta) PUB_META_INFO = savedPub.meta;
+} catch (_) {}
+
+function savePubLogsStorage() {
+  try {
+    localStorage.setItem(STORAGE_PUBLOGS_KEY, JSON.stringify({
+      logs: PUB_LOGS.slice(0, 150),
+      meta: PUB_META_INFO
+    }));
+  } catch (_) {}
+}
+
+function run(fn, ...args) {
+  return new Promise((resolve, reject) => {
+    google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args);
+  });
+}
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  $('tab-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+
+function closeModal(id) { $(id).classList.remove('open'); }
+
+function isPubGasWorker(w) {
+  return w && w.type === 'GAS' && w.role === 'PUBLISH';
+}
+
+function isCmtGasWorker(w) {
+  return w && w.type === 'GAS' && w.role !== 'PUBLISH';
+}
+
+async function loadAll() {
+  try {
+    STATE = await run('apiLoadDashboard');
+    const pubGasList = STATE.workers.filter(isPubGasWorker);
+    const cmtGasList = STATE.workers.filter(isCmtGasWorker);
+
+    if (!SELECTED_PUB_GAS_ID || !pubGasList.some(g => g.id === SELECTED_PUB_GAS_ID)) {
+      SELECTED_PUB_GAS_ID = pubGasList.length ? pubGasList[0].id : '';
+    }
+    if (!SELECTED_CMT_GAS_ID || !cmtGasList.some(g => g.id === SELECTED_CMT_GAS_ID)) {
+      SELECTED_CMT_GAS_ID = cmtGasList.length ? cmtGasList[0].id : '';
+    }
+
+    $('activePubGasSelect').innerHTML = pubGasList.length
+      ? pubGasList.map(g => `<option value="${g.id}" ${g.id === SELECTED_PUB_GAS_ID ? 'selected' : ''}>📅 ${escapeHtml(g.name)}</option>`).join('')
+      : '<option value="">-- Chưa gán nhân viên Đăng bài --</option>';
+
+    $('activeCmtGasSelect').innerHTML = cmtGasList.length
+      ? cmtGasList.map(g => `<option value="${g.id}" ${g.id === SELECTED_CMT_GAS_ID ? 'selected' : ''}>💬 ${escapeHtml(g.name)}</option>`).join('')
+      : '<option value="">-- Chưa gán nhân viên Comment --</option>';
+
+    renderPubGlobalZone();
+    renderPubGasWorkspace();
+    renderCmtGasWorkspace();
+    renderChatSelectors();
+    renderTeamTable();
+
+    $('ghUser').value = STATE.sysConfig.ghUser || '';
+    $('ghRepo').value = STATE.sysConfig.ghRepo || '';
+    $('ghToken').placeholder = STATE.sysConfig.ghToken ? ('Đã lưu: ' + STATE.sysConfig.ghToken) : 'Dán mã ghp_...';
+  } catch (e) {
+    alert('Lỗi tải dữ liệu: ' + (e.message || e));
+  }
+}
+
+// ============================================================================
+// TẦNG CEO TỔNG: CẤU HÌNH CHUNG + BIÊN CHẾ ACCOUNT & KẾT NỐI META
+// ============================================================================
+function renderPubGlobalZone() {
+  const pubWorkers = STATE.workers.filter(isPubGasWorker);
+  const firstSt = pubWorkers.length ? (STATE.gasStates[pubWorkers[0].id] || {}) : {};
+  const firstSys = firstSt.sys || {};
+  const cfg = STATE.sysConfig || {};
+
+  const folderId = cfg.pubQueueFolderId || firstSys.historyDriveFolderId || '';
+  const scanTimes = cfg.pubScanTimes || firstSys.scanTimes || '05:30, 10:30, 14:30, 18:30, 21:30';
+  const maxPerScan = cfg.pubMaxPerScan || firstSys.maxJobsPerScan || 5;
+  const samePageGap = cfg.pubSamePageGap || firstSys.samePageGapMinutes || 10;
+  const centerUrl = cfg.selfCenterUrl || firstSys.centerWebAppUrl || '';
+
+  const byAccount = {};
+  let totalAllPages = 0;
+  pubWorkers.forEach(w => {
+    const st = STATE.gasStates[w.id] || {};
+    (st.pages || []).forEach(p => {
+      const acc = String(p.sourceAccount || 'Chưa gắn Account').trim();
+      if (!byAccount[acc]) byAccount[acc] = [];
+      byAccount[acc].push({
+        pageId: p.id,
+        pageName: p.name,
+        enabled: !!p.enabled,
+        isCooldown: !!p.isCooldown,
+        workerId: w.id,
+        workerName: w.name
+      });
+      totalAllPages++;
+    });
+  });
+  const accNames = Object.keys(byAccount).sort((a, b) => a.localeCompare(b));
+
+  $('pubGlobalZone').innerHTML = `
+    <!-- 1. CẤU HÌNH CHUNG TOÀN HỆ THỐNG -->
+    <div class="card">
+      <h3 style="margin-bottom:${PUB_GLOBAL_SYS_COLLAPSED ? '0' : '12px'};cursor:pointer;" onclick="PUB_GLOBAL_SYS_COLLAPSED=!PUB_GLOBAL_SYS_COLLAPSED;renderPubGlobalZone();">
+        <span>🌐 Cài Đặt Chung CEO Tổng (Kho Drive & Tần suất quét dùng chung cho ${pubWorkers.length} nhóm)</span>
+        <button type="button" class="btn btn-ghost btn-sm">${PUB_GLOBAL_SYS_COLLAPSED ? '🔽 Mở rộng' : '🔼 Thu gọn'}</button>
+      </h3>
+      <div style="display:${PUB_GLOBAL_SYS_COLLAPSED ? 'none' : 'block'};">
+        <div style="font-size:12px;color:#34d399;margin-bottom:8px;">
+          ✅ Link báo cáo lịch sử về CEO Command Center được tự động gắn mặc định${centerUrl ? (': <code>' + escapeHtml(centerUrl.slice(0, 55)) + '...</code>') : ' ngay khi bạn bấm Lưu'}.
+        </div>
+
+        <label>ID thư mục gốc Muse-Facebook-Queue trên Google Drive (dùng chung toàn hệ thống)</label>
+        <input id="globalQueueFolderId" value="${escapeHtml(folderId)}" placeholder="Dán Folder ID hoặc để trống tự tìm theo tên Muse-Facebook-Queue">
+
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:4px;">
+          <div>
+            <label>Các mốc giờ quét Drive trong ngày (3–5 lần, tự quét bù nếu lỡ giờ)</label>
+            <input id="globalScanTimes" value="${escapeHtml(scanTimes)}" placeholder="05:30, 10:30, 14:30, 18:30, 21:30">
+          </div>
+          <div>
+            <label>Số bài gom / Page / lần</label>
+            <input type="number" id="globalMaxPerScan" min="1" max="10" value="${Number(maxPerScan)}">
+          </div>
+          <div>
+            <label>Giãn cách / Page (phút)</label>
+            <input type="number" id="globalSamePageGap" min="1" max="60" value="${Number(samePageGap)}">
+          </div>
+        </div>
+
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-green btn-sm" onclick="saveGlobalPubSettings()">💾 Lưu & Đồng bộ xuống tất cả các nhóm</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. BIÊN CHẾ PAGE THEO TỪNG ACCOUNT NGUỒN + NÚT KẾT NỐI META -->
+    <div class="card">
+      <h3 style="margin-bottom:${PUB_ACCOUNT_MATRIX_COLLAPSED ? '0' : '12px'};cursor:pointer;" onclick="PUB_ACCOUNT_MATRIX_COLLAPSED=!PUB_ACCOUNT_MATRIX_COLLAPSED;renderPubGlobalZone();">
+        <span>🗂 Biên chế Page theo từng Account nguồn (${accNames.length} Account · ${totalAllPages} Page)</span>
+        <div class="row-inline" onclick="event.stopPropagation();">
+          <button type="button" class="btn btn-green btn-sm" onclick="openRosterMetaModal()">🔗 Kết nối / Cập nhật Token Meta</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="PUB_ACCOUNT_MATRIX_COLLAPSED=!PUB_ACCOUNT_MATRIX_COLLAPSED;renderPubGlobalZone();">${PUB_ACCOUNT_MATRIX_COLLAPSED ? '🔽 Mở rộng' : '🔼 Thu gọn'}</button>
+        </div>
+      </h3>
+      <div style="display:${PUB_ACCOUNT_MATRIX_COLLAPSED ? 'none' : 'block'};">
+        ${accNames.length ? `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;">
+            ${accNames.map(acc => {
+              const list = byAccount[acc];
+              return `
+                <div style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:12px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:1px dashed var(--border);">
+                    <b style="color:#60a5fa;font-size:13.5px;">👤 ${escapeHtml(acc)}</b>
+                    <div class="row-inline" style="gap:6px;">
+                      <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;" onclick="openRosterMetaModal('${escapeHtml(acc)}')">🔄 Cập nhật Token</button>
+                      <span class="badge badge-on">${list.length} Page</span>
+                    </div>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;">
+                    ${list.map(item => `
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12.5px;padding:5px 8px;background:rgba(30,41,59,0.7);border-radius:6px;">
+                        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(item.pageName)}">
+                          ${item.isCooldown ? '⏳' : (item.enabled ? '🟢' : '🔴')} <b>${escapeHtml(item.pageName)}</b>
+                        </span>
+                        <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:11px;white-space:nowrap;"
+                          onclick="SELECTED_PUB_GAS_ID='${item.workerId}';SELECTED_PUB_PAGE_ID='${escapeHtml(item.pageId)}';$('activePubGasSelect').value='${item.workerId}';renderPubGasWorkspace();">
+                          📅 ${escapeHtml(item.workerName)} ↗
+                        </button>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : '<div style="font-size:12.5px;color:var(--muted);">Chưa có dữ liệu Page nào. Bấm nút <b>🔗 Kết nối / Cập nhật Token Meta</b> ở góc phải thẻ này để nạp biên chế từ Facebook.</div>'}
+      </div>
+    </div>
+  `;
+}
+
+function openRosterMetaModal(prefillAccount = '') {
+  const pubWorkers = STATE.workers.filter(isPubGasWorker);
+  if (!pubWorkers.length) {
+    return alert('Bạn cần tạo ít nhất 1 nhân viên Đăng bài ở tab Nhân Sự & GitHub trước.');
+  }
+  $('rosterDefaultWorker').innerHTML = pubWorkers.map(w =>
+    `<option value="${w.id}" ${w.id === SELECTED_PUB_GAS_ID ? 'selected' : ''}>${escapeHtml(w.name)}</option>`
+  ).join('');
+  $('rosterAccountName').value = prefillAccount || '';
+  $('rosterUserToken').value = '';
+  $('modalMetaRoster').classList.add('open');
+}
+
+async function submitRosterMetaSync() {
+  const userTok = $('rosterUserToken').value.trim();
+  if (!userTok) return alert('Vui lòng dán User Access Token của Meta!');
+  const appId = $('rosterAppId').value.trim();
+  const appSecret = $('rosterAppSecret').value.trim();
+  const accName = $('rosterAccountName').value.trim();
+  const defaultWorkerId = $('rosterDefaultWorker').value;
+
+  const btn = $('btnSubmitRosterMeta');
+  btn.disabled = true;
+  btn.innerText = '⏳ Đang quét & đồng bộ...';
+
+  try {
+    // 1. Kiểm tra xem trên các Worker khác đã có Page nào thuộc hệ thống chưa để đồng bộ đúng chỗ
+    const pubWorkers = STATE.workers.filter(isPubGasWorker);
+    const existingWorkerByPageId = {};
+    pubWorkers.forEach(w => {
+      const st = STATE.gasStates[w.id] || {};
+      (st.pages || []).forEach(p => {
+        existingWorkerByPageId[String(p.id)] = w.id;
+      });
+    });
+
+    // 2. Quét danh sách Page mới nhất từ Meta qua Worker mặc định trước
+    const basePayload = {
+      action: 'ADD_PAGES',
+      appId: appId,
+      appSecret: appSecret,
+      metaToken: userTok,
+      accountName: accName
+    };
+
+    const res = await run('apiCallGas', defaultWorkerId, basePayload);
+    if (!res.ok) {
+      alert('⚠️ ' + (res.error || 'Không quét được Page từ Meta'));
+      return;
+    }
+
+    // 3. Tải lại state để kiểm tra: nếu Page nào vốn đang biên chế ở Worker khác thì cập nhật token sang đúng Worker đó và xóa bản trùng ở Worker mặc định
+    const freshState = await run('apiLoadDashboard');
+    const defaultPages = ((freshState.gasStates[defaultWorkerId] || {}).pages || []);
+    const movesByDestWorker = {};
+    const duplicateIdsToRemoveFromDefault = [];
+
+    defaultPages.forEach(p => {
+      const pid = String(p.id);
+      const originalWorkerId = existingWorkerByPageId[pid];
+      if (originalWorkerId && originalWorkerId !== defaultWorkerId) {
+        if (!movesByDestWorker[originalWorkerId]) movesByDestWorker[originalWorkerId] = [];
+        movesByDestWorker[originalWorkerId].push(pid);
+        duplicateIdsToRemoveFromDefault.push(pid);
+      }
+    });
+
+    const destWorkerIds = Object.keys(movesByDestWorker);
+    if (destWorkerIds.length) {
+      const allExportIds = duplicateIdsToRemoveFromDefault;
+      const expRes = await run('apiCallGas', defaultWorkerId, { action: 'EXPORT_PAGES', pageIds: allExportIds });
+      if (expRes.ok && Array.isArray(expRes.pages)) {
+        for (let i = 0; i < destWorkerIds.length; i++) {
+          const destId = destWorkerIds[i];
+          const targetPids = movesByDestWorker[destId];
+          const pagesForDest = expRes.pages.filter(x => targetPids.indexOf(String(x.id)) !== -1);
+          if (pagesForDest.length) {
+            await run('apiCallGas', destId, { action: 'IMPORT_PAGES_RAW', pages: pagesForDest });
+          }
+        }
+        await run('apiCallGas', defaultWorkerId, {
+          action: 'BULK_PAGE_ACTION',
+          subAction: 'DELETE',
+          pageIds: duplicateIdsToRemoveFromDefault
+        });
+      }
+    }
+
+    closeModal('modalMetaRoster');
+    PUB_ACCOUNT_MATRIX_COLLAPSED = false;
+    alert('✅ Đã quét & cập nhật Token thành công cho ' + (res.added || 0) + ' Page theo đúng biên chế từng nhóm!');
+    await loadAll();
+  } catch (e) {
+    alert('❌ Lỗi đồng bộ Meta: ' + (e.message || e));
+  } finally {
+    btn.disabled = false;
+    btn.innerText = '🔍 Quét & Đồng Bộ Token Vào Biên Chế';
+  }
+}
+
+async function saveGlobalPubSettings() {
+  const payload = {
+    queueFolderId: $('globalQueueFolderId').value.trim(),
+    scanTimes: $('globalScanTimes').value.trim(),
+    maxJobsPerScan: Number($('globalMaxPerScan').value || 5),
+    samePageGapMinutes: Number($('globalSamePageGap').value || 10)
+  };
+  try {
+    const res = await run('apiSaveGlobalPubSettings', payload);
+    alert('✅ Đã lưu & đồng bộ cấu hình chung xuống tất cả các nhóm!\n' + (res.details || []).join('\n'));
+    await loadAll();
+  } catch (e) {
+    alert('❌ Lỗi đồng bộ cấu hình chung: ' + (e.message || e));
+  }
+}
+
+// ============================================================================
+// TAB 1: WORKSPACE RIÊNG CỦA TỪNG NHÓM LÀM VIỆC ĐĂNG BÀI
+// ============================================================================
+function onSelectPubGas() {
+  SELECTED_PUB_GAS_ID = $('activePubGasSelect').value;
+  SELECTED_PUB_PAGE_ID = '';
+  renderPubGasWorkspace();
+}
+
+function onSelectPubPage(gasId, pageId) {
+  SELECTED_PUB_PAGE_ID = String(pageId || '');
+  renderPubGasWorkspace();
+  const key = gasId + '::' + SELECTED_PUB_PAGE_ID;
+  if (SELECTED_PUB_PAGE_ID && !PUB_QUEUE_CACHE[key]) {
+    loadPubPageQueue(gasId, SELECTED_PUB_PAGE_ID);
+  }
+}
+
+function renderPubGasWorkspace() {
+  const pubWorkers = STATE.workers.filter(isPubGasWorker);
+  const gas = pubWorkers.find(w => w.id === SELECTED_PUB_GAS_ID);
+  if (!gas) {
+    $('pubGasQuickBadges').innerHTML = '';
+    $('pubGasWorkspace').innerHTML = '<div class="card">Chưa có nhân viên nào được gán nhiệm vụ <b>Đăng bài</b>. Hãy sang tab <b>👥 Nhân Sự & GitHub</b> và chọn nhiệm vụ <b>📅 Đăng bài</b>.</div>';
+    return;
+  }
+
+  const st = STATE.gasStates[gas.id] || {};
+  if (st.error) {
+    $('pubGasQuickBadges').innerHTML = `<span class="badge badge-off">Lỗi kết nối</span>`;
+    $('pubGasWorkspace').innerHTML = `<div class="card" style="color:var(--red);">⚠️ Không kết nối được tới <b>${escapeHtml(gas.name)}</b>: ${escapeHtml(st.error)}</div>`;
+    return;
+  }
+
+  const pages = st.pages || [];
+  const sys = st.sys || {};
+  const doctor = st.doctor || [];
+  const quota = st.quota || { usedMin: 0, remMin: 90 };
+  const pendingDispatch = Number(st.pendingDispatchCount || 0);
+
+  if (!SELECTED_PUB_PAGE_ID || !pages.some(p => String(p.id) === String(SELECTED_PUB_PAGE_ID))) {
+    SELECTED_PUB_PAGE_ID = pages.length ? String(pages[0].id) : '';
+  }
+  const curPage = pages.find(p => String(p.id) === String(SELECTED_PUB_PAGE_ID)) || {};
+  const qCacheKey = gas.id + '::' + SELECTED_PUB_PAGE_ID;
+  const qData = PUB_QUEUE_CACHE[qCacheKey];
+  const queueCountText = (qData && qData.ok)
+    ? ((qData.totalUnposted > qData.items.length) ? `${qData.items.length}/${qData.totalUnposted}` : `${qData.items.length}`)
+    : '0';
+  const cachedTimeNote = (qData && qData.cachedAt)
+    ? `<small style="color:var(--muted);font-weight:400;"> · Cập nhật lúc ${escapeHtml(qData.cachedAt)}</small>`
+    : '';
+
+  $('pubGasQuickBadges').innerHTML = `
+    <span class="badge ${st.is247 ? 'badge-on' : 'badge-off'}">${st.is247 ? '🟢 TỰ ĐỘNG 24/24 BẬT' : '🔴 TỰ ĐỘNG 24/24 TẮT'}</span>
+    <button class="btn ${st.is247 ? 'btn-red' : 'btn-green'} btn-sm" onclick="toggleGas247For('${gas.id}', ${!st.is247})">${st.is247 ? '⏸ Tắt 24/24' : '▶️ Bật 24/24'}</button>
+    ${pendingDispatch > 0 ? `<span class="badge badge-warn">⏳ Đang xếp hàng gọi Meta: ${pendingDispatch} bài</span>` : ''}
+    <span class="badge badge-warn">⏱ Quota còn: ${quota.remMin}/90p</span>
+  `;
+
+  $('pubGasWorkspace').innerHTML = `
+    <div class="grid-2">
+      <div class="card">
+        <h3>🗓 Cài đặt Khung giờ hẹn lịch Meta (Tách riêng Reels & Bài viết)</h3>
+        <label>Chọn Fanpage (mỗi Page có thư mục hàng chờ riêng)</label>
+        <select id="pubPageSel" onchange="onSelectPubPage('${gas.id}', this.value)">
+          ${pages.length ? pages.map(p => `<option value="${escapeHtml(p.id)}" ${String(p.id)===String(SELECTED_PUB_PAGE_ID)?'selected':''}>${escapeHtml(p.name)} (${p.isCooldown ? '⏳ NGHỈ PHẠT' : (p.enabled?'🟢 BẬT':'🔴 TẮT')})</option>`).join('') : '<option value="">Chưa có Page</option>'}
+        </select>
+
+        <label>🎞 Khung giờ cố định cho <b>REELS</b> (cách nhau dấu phẩy, 1 Reels / 1 mốc giờ)</label>
+        <input id="pubReelSlots" value="${escapeHtml(curPage.reelSlots || '07:30, 12:00, 19:30, 21:00')}" placeholder="07:30, 12:00, 19:30, 21:00">
+
+        <label>📝 Khung giờ cố định cho <b>BÀI VIẾT (Ảnh / Chữ / Video)</b> (cách nhau dấu phẩy)</label>
+        <input id="pubPostSlots" value="${escapeHtml(curPage.postSlots || curPage.cycleStartTimes || '06:00, 09:00, 11:30, 15:00, 17:30, 20:00')}" placeholder="06:00, 09:00, 11:30, 15:00, 17:30, 20:00">
+
+        <div style="font-size:11.5px;color:var(--muted);margin-top:6px;">
+          * Mỗi mốc giờ chỉ nhận tối đa 1 bài cùng loại/ngày. Các bài trong cùng 1 Page tự động gọi Meta cách nhau <b>${Number(sys.samePageGapMinutes || 10)} phút</b> để chống spam.
+        </div>
+
+        <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-green" onclick="savePubPageSchedule('${gas.id}')">💾 Lưu khung giờ Page</button>
+          <button class="btn btn-amber" onclick="runPubCycleNow('${gas.id}', '${escapeHtml(SELECTED_PUB_PAGE_ID)}')">▶️ Quét & xếp lịch giãn cách Page này</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3>📄 Fanpage thuộc nhóm <b>${escapeHtml(gas.name)}</b> (${pages.length} Page)</h3>
+          <div style="max-height:230px;overflow-y:auto;margin-bottom:10px;">
+            ${pages.length ? pages.map(p => `
+              <div class="page-item" style="${String(p.id)===String(SELECTED_PUB_PAGE_ID)?'border-color:var(--primary);':''}">
+                <label style="margin:0;display:flex;align-items:center;gap:8px;color:var(--text);cursor:pointer;">
+                  <input type="checkbox" class="pub-pg-chk" value="${escapeHtml(p.id)}">
+                  <span onclick="event.preventDefault();onSelectPubPage('${gas.id}', '${escapeHtml(p.id)}')">
+                    <b>${escapeHtml(p.name)}</b>
+                    <small style="color:#60a5fa;display:block;">👤 Nguồn: ${escapeHtml(p.sourceAccount || 'Chưa gắn Account')}</small>
+                    ${p.isCooldown ? `<small style="color:#fbbf24;display:block;" title="${escapeHtml(p.lastError || '')}">⏳ Nghỉ phạt đến ${escapeHtml(p.cooldownUntilText)}</small>` : ''}
+                  </span>
+                </label>
+                <div class="row-inline" style="gap:6px;">
+                  ${p.isCooldown ? `<button type="button" class="btn btn-amber btn-sm" style="padding:2px 7px;font-size:11px;" onclick="clearPageCooldown('${gas.id}', '${escapeHtml(p.id)}')">🔓 Xả phạt</button>` : ''}
+                  <span class="badge ${p.enabled ? 'badge-on' : 'badge-off'}">${p.enabled ? '🟢 BẬT' : '🔴 TẮT'}</span>
+                </div>
+              </div>
+            `).join('') : '<div style="font-size:12px;color:var(--muted);">Chưa có Fanpage nào. Bấm "Thêm Page từ TXT" hoặc thêm qua "Biên chế Account" ở trên.</div>'}
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button class="btn btn-green btn-sm" onclick="openAddPageModal('${gas.id}', '${escapeHtml(gas.name)}', 'PUBLISH')">➕ Thêm Page từ TXT</button>
+            <button class="btn btn-ghost btn-sm" onclick="bulkPageFor('${gas.id}', '.pub-pg-chk', 'TOGGLE')">🔄 Bật / Tắt Page đã tích</button>
+            <button class="btn btn-ghost btn-sm" onclick="bulkPagePromptFor('${gas.id}', '.pub-pg-chk', 'GROUP', 'Nhập tên Group hoặc tên nhóm khác:')">📁 Đổi Group / Chuyển nhóm</button>
+            <button class="btn btn-ghost btn-sm" onclick="bulkPagePromptFor('${gas.id}', '.pub-pg-chk', 'ACCOUNT', 'Nhập tên Account Facebook nguồn:')">👤 Gán Account nguồn</button>
+            <button class="btn btn-red btn-sm" style="grid-column:span 2;" onclick="bulkPageFor('${gas.id}', '.pub-pg-chk', 'DELETE')">🗑 Xóa Page đã tích</button>
+          </div>
+        </div>
+
+        <!-- ĐIỀU KHIỂN RIÊNG CỦA NHÓM NÀY -->
+        <div class="card">
+          <h3>
+            <span>🛡 Kiểm soát riêng nhóm <b>${escapeHtml(gas.name)}</b></span>
+            <button class="btn btn-ghost btn-sm" onclick="runDoctorFor('${gas.id}', 'PUB')">🔍 Kiểm tra sức khỏe (Doctor)</button>
+          </h3>
+          <div class="row-inline" style="justify-content:space-between;">
+            <label style="margin:0;color:var(--red);cursor:pointer;">
+              <input type="checkbox" id="pubGlobalPause" ${sys.maintenanceMode?'checked':''} onchange="toggleWorkerPause('${gas.id}', this.checked)">
+              <b>Tạm dừng khẩn cấp riêng nhóm này</b>
+            </label>
+          </div>
+
+          ${doctor.length ? `
+            <div style="margin-top:12px;">
+              <table>
+                <thead><tr><th>Hạng mục</th><th>TT</th><th>Chi tiết</th></tr></thead>
+                <tbody>
+                  ${doctor.map(d => `<tr>
+                    <td>${escapeHtml(d.name)}</td>
+                    <td><span class="badge ${d.status==='PASS'?'badge-on':(d.status==='FAIL'?'badge-off':'badge-warn')}">${escapeHtml(d.status)}</span></td>
+                    <td style="font-size:12px;">${escapeHtml(d.detail)}</td>
+                  </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    </div>
+
+    <!-- MỤC HÀNG CHỜ (QUEUE) RIÊNG CỦA PAGE ĐANG CHỌN -->
+    <div class="card">
+      <h3>
+        <span>📦 Hàng chờ riêng của Page: <b style="color:#60a5fa;">${escapeHtml(curPage.name || 'Chưa chọn')}</b> (${queueCountText} bài chưa xử lý)${cachedTimeNote}</span>
+        <button class="btn btn-sm" onclick="loadPubPageQueue('${gas.id}', '${escapeHtml(SELECTED_PUB_PAGE_ID)}')">🔄 Quét lại hàng chờ Page này</button>
+      </h3>
+      <div id="pubQueueBodyWrap">
+        ${renderPubQueueHtml(gas.id, SELECTED_PUB_PAGE_ID, qData)}
+      </div>
+    </div>
+  `;
+
+  if (SELECTED_PUB_PAGE_ID && !qData) {
+    loadPubPageQueue(gas.id, SELECTED_PUB_PAGE_ID);
+  }
+}
+
+async function toggleWorkerPause(gasId, isPaused) {
+  try {
+    const res = await run('apiCallGas', gasId, { action: 'SAVE_SYS_SETTINGS', sys: { maintenanceMode: isPaused } });
+    if (res.ok) await loadAll();
+  } catch (e) { alert('Lỗi: ' + (e.message || e)); }
+}
+
+function renderPubQueueHtml(gasId, pageId, qData) {
+  if (!pageId) return '<div style="color:var(--muted);font-size:13px;">Chưa có Fanpage nào được chọn.</div>';
+  if (!qData) return '<div style="color:var(--muted);font-size:13px;">⏳ Đang quét thư mục hàng chờ riêng của Page này...</div>';
+  if (qData.error) return `<div style="color:var(--red);font-size:13px;">⚠️ ${escapeHtml(qData.error)}</div>`;
+  if (!qData.folderFound) {
+    return `<div style="color:var(--amber);font-size:13px;">⚠️ Chưa thấy thư mục con tên <b>"${escapeHtml(qData.pageName)}"</b> bên trong <code>Muse-Facebook-Queue</code>.</div>`;
+  }
+  const items = qData.items || [];
+  if (!items.length) {
+    return `<div style="color:var(--muted);font-size:13px;">✅ Hàng chờ của <b>${escapeHtml(qData.pageName)}</b> đang trống — tất cả bài đã được hẹn lịch/đăng xong.</div>`;
+  }
+
+  return `
+    <div style="overflow-x:auto;max-height:380px;">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Thư mục bài</th>
+            <th>Loại</th>
+            <th>Dự kiến hẹn lúc</th>
+            <th>Nội dung caption</th>
+            <th>Thao tác Test</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map((it, idx) => `
+            <tr>
+              <td>${idx + 1}</td>
+              <td><code>${escapeHtml(it.folderName)}</code></td>
+              <td><span class="badge ${it.mediaType==='REEL'?'badge-warn':'badge-on'}">${it.mediaType==='REEL'?'🎞 REEL':'📝 ' + escapeHtml(it.mediaType)}${it.mediaCount > 1 ? ' (' + it.mediaCount + ')' : ''}</span></td>
+              <td style="white-space:nowrap;color:#fbbf24;font-weight:600;">${escapeHtml(it.nextSlot)}</td>
+              <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(it.caption)}">${escapeHtml(it.caption || '(Không có chữ)')}</td>
+              <td style="white-space:nowrap;">
+                <button class="btn btn-amber btn-sm" onclick="testSingleQueueJob('${gasId}', '${escapeHtml(pageId)}', '${escapeHtml(it.folderName)}', false)">⏰ Test hẹn lịch</button>
+                <button class="btn btn-green btn-sm" onclick="testSingleQueueJob('${gasId}', '${escapeHtml(pageId)}', '${escapeHtml(it.folderName)}', true)">🚀 Test đăng ngay</button>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function loadPubPageQueue(gasId, pageId) {
+  if (!gasId || !pageId) return;
+  const reqPageId = String(pageId);
+  const key = gasId + '::' + reqPageId;
+  const prevData = PUB_QUEUE_CACHE[key];
+
+  const wrap = $('pubQueueBodyWrap');
+  if (wrap && String(SELECTED_PUB_PAGE_ID) === reqPageId) {
+    wrap.style.opacity = '0.55';
+  }
+
+  try {
+    const res = await run('apiCallGas', gasId, { action: 'GET_PAGE_QUEUE', pageId: reqPageId });
+    if (res.ok) {
+      res.cachedAt = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      PUB_QUEUE_CACHE[key] = res;
+      saveQueueCacheStorage();
+    } else if (!prevData) {
+      PUB_QUEUE_CACHE[key] = { error: res.error || 'Lỗi đọc hàng chờ' };
+    } else {
+      alert('⚠️ Không làm mới được hàng chờ (đang giữ danh sách cũ): ' + (res.error || 'Lỗi'));
+    }
+  } catch (e) {
+    if (!prevData) {
+      PUB_QUEUE_CACHE[key] = { error: String(e.message || e) };
+    } else {
+      alert('⚠️ Lỗi mạng (đang giữ danh sách cũ): ' + (e.message || e));
+    }
+  }
+
+  if (String(SELECTED_PUB_GAS_ID) === String(gasId) && String(SELECTED_PUB_PAGE_ID) === reqPageId) {
+    renderPubGasWorkspace();
+  }
+}
+
+async function testSingleQueueJob(gasId, pageId, folderName, publishNow) {
+  const modeLabel = publishNow ? 'ĐĂNG TRỰC TIẾP NGAY LÊN FACEBOOK' : 'HẸN LỊCH LÊN META';
+  if (!confirm('Xác nhận ' + modeLabel + ' bài:\n' + folderName + '?')) return;
+
+  try {
+    const res = await run('apiCallGas', gasId, {
+      action: 'PUBLISH_SINGLE_JOB',
+      pageId: pageId,
+      folderName: folderName,
+      publishNow: publishNow
+    });
+    if (res.ok) {
+      const key = gasId + '::' + pageId;
+      const curCache = PUB_QUEUE_CACHE[key];
+      let removedItem = null;
+
+      if (curCache && Array.isArray(curCache.items)) {
+        removedItem = curCache.items.find(x => x.folderName === folderName) || null;
+        curCache.items = curCache.items.filter(x => x.folderName !== folderName);
+        if (typeof curCache.totalUnposted === 'number' && curCache.totalUnposted > 0) {
+          curCache.totalUnposted--;
+        }
+        saveQueueCacheStorage();
+      }
+
+      const stObj = STATE.gasStates[gasId] || {};
+      const pgObj = (stObj.pages || []).find(p => String(p.id) === String(pageId));
+      const nowStr = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).replace('T', ' ');
+
+      PUB_LOGS.unshift({
+        id: 'local_' + Date.now(),
+        time: nowStr,
+        completedAt: nowStr,
+        scheduledSlot: res.scheduledSlot || '',
+        pageId: pageId,
+        pageName: pgObj ? pgObj.name : '',
+        postType: removedItem ? removedItem.mediaType : 'POST',
+        postId: res.objectId || '',
+        folderName: folderName,
+        caption: removedItem ? removedItem.caption : '',
+        status: 'POSTED'
+      });
+      savePubLogsStorage();
+
+      alert('✅ Thành công!\nObject ID: ' + res.objectId + (res.scheduledSlot ? ('\nThời gian hẹn: ' + res.scheduledSlot) : '\nĐã đăng công khai ngay!'));
+      renderPubGasWorkspace();
+    } else {
+      alert('⚠️ Thất bại: ' + (res.error || 'Không rõ nguyên nhân'));
+      await loadAll();
+    }
+  } catch (e) {
+    alert('❌ Lỗi: ' + (e.message || e));
+  }
+}
+
+async function clearPageCooldown(gasId, pageId) {
+  if (!confirm('Xác nhận gỡ trạng thái nghỉ phạt chống spam cho Page này?')) return;
+  try {
+    const res = await run('apiCallGas', gasId, { action: 'CLEAR_COOLDOWN', pageId: pageId });
+    if (res.ok) {
+      alert('✅ Đã gỡ trạng thái nghỉ phạt!');
+      await loadAll();
+    }
+  } catch (e) { alert('Lỗi: ' + (e.message || e)); }
+}
+
+async function savePubPageSchedule(gasId) {
+  if (!SELECTED_PUB_PAGE_ID) return alert('Chưa có Page nào được chọn.');
+  const cfg = {
+    id: SELECTED_PUB_PAGE_ID,
+    scheduleMode: 'FIXED_SLOTS',
+    reelSlots: $('pubReelSlots').value.trim(),
+    postSlots: $('pubPostSlots').value.trim(),
+    cycleStartTimes: $('pubPostSlots').value.trim()
+  };
+  try {
+    const res = await run('apiCallGas', gasId, { action: 'SAVE_PAGE_CONFIG', config: cfg });
+    alert(res.ok ? '✅ Đã lưu khung giờ riêng cho Reels & Bài viết!' : ('⚠️ ' + (res.error || 'Lỗi')));
+    await loadAll();
+  } catch (e) { alert('Lỗi: ' + (e.message || e)); }
+}
+
+async function runPubCycleNow(gasId, pageId) {
+  try {
+    const res = await run('apiCallGas', gasId, { action: 'RUN_PUBLISHER_NOW', pageId: pageId || '' });
+    if (res.ok) {
+      const r = res.result || {};
+      const key = gasId + '::' + pageId;
+      if (PUB_QUEUE_CACHE[key] && Array.isArray(PUB_QUEUE_CACHE[key].items) && Array.isArray(r.details)) {
+        PUB_QUEUE_CACHE[key].items = PUB_QUEUE_CACHE[key].items.filter(it =>
+          !r.details.some(d => d.indexOf('✅') !== -1 && d.indexOf(it.folderName) !== -1)
+        );
+        saveQueueCacheStorage();
+      }
+      alert('✅ Hoàn tất!\n' + ((r.details || []).join('\n') || r.msg || ''));
+      await loadAll();
+    } else {
+      alert('⚠️ ' + (res.error || 'Lỗi chạy thử'));
+    }
+  } catch (e) { alert('Lỗi: ' + (e.message || e)); }
+}
+
+// ============================================================================
+// TAB 2: COMMENT (CHỈ HIỆN NHÂN VIÊN COMMENT)
+// ============================================================================
+function onSelectCmtGas() {
+  SELECTED_CMT_GAS_ID = $('activeCmtGasSelect').value;
+  SELECTED_CMT_PAGE_ID = '';
+  renderCmtGasWorkspace();
+}
+
+function renderCmtGasWorkspace() {
+  const gas = STATE.workers.find(w => w.id === SELECTED_CMT_GAS_ID);
+  if (!gas) {
+    $('cmtGasQuickBadges').innerHTML = '';
+    $('cmtGasWorkspace').innerHTML = '<div class="card">Chưa có nhân viên nào được gán nhiệm vụ <b>Comment</b>. Hãy sang tab <b>👥 Nhân Sự & GitHub</b> để kiểm tra phân công nhiệm vụ.</div>';
+    return;
+  }
+
+  const st = STATE.gasStates[gas.id] || {};
+  if (st.error) {
+    $('cmtGasQuickBadges').innerHTML = `<span class="badge badge-off">Lỗi kết nối</span>`;
+    $('cmtGasWorkspace').innerHTML = `<div class="card" style="color:var(--red);">⚠️ Không kết nối được tới <b>${escapeHtml(gas.name)}</b>: ${escapeHtml(st.error)}</div>`;
+    return;
+  }
+
+  const pages = st.pages || [];
+  const sys = st.sys || {};
+  const history = st.history || [];
+  const doctor = st.doctor || [];
+  const quota = st.quota || { usedMin: 0, remMin: 90 };
+
+  if (!SELECTED_CMT_PAGE_ID || !pages.some(p => String(p.id) === String(SELECTED_CMT_PAGE_ID))) {
+    SELECTED_CMT_PAGE_ID = pages.length ? String(pages[0].id) : '';
+  }
+  const curPage = pages.find(p => String(p.id) === String(SELECTED_CMT_PAGE_ID)) || {};
+
+  $('cmtGasQuickBadges').innerHTML = `
+    <span class="badge ${st.is247 ? 'badge-on' : 'badge-off'}">${st.is247 ? '🟢 TRIGGER 24/24 BẬT' : '🔴 TRIGGER 24/24 TẮT'}</span>
+    <button class="btn ${st.is247 ? 'btn-red' : 'btn-green'} btn-sm" onclick="toggleGas247For('${gas.id}', ${!st.is247})">${st.is247 ? '⏸ Tắt 24/24' : '▶️ Bật 24/24'}</button>
+    <span class="badge badge-warn">⏱ Quota còn: ${quota.remMin}/90p</span>
+  `;
+
+  $('cmtGasWorkspace').innerHTML = `
+    <div class="grid-2">
+      <div class="card">
+        <h3>⚙️ Cấu hình Bình luận tự động</h3>
+        <label>Chọn Page</label>
+        <select id="cfgPageSel" onchange="SELECTED_CMT_PAGE_ID=this.value;renderCmtGasWorkspace();">
+          ${pages.length ? pages.map(p => `<option value="${escapeHtml(p.id)}" ${String(p.id)===String(SELECTED_CMT_PAGE_ID)?'selected':''}>${escapeHtml(p.name)} (${p.acEnabled?'BẬT':'TẮT'})</option>`).join('') : '<option value="">Chưa có Page</option>'}
+        </select>
+
+        <div class="row-inline" style="margin-top:10px;">
+          <span style="font-size:12px;color:var(--muted);font-weight:600;">Đối tượng:</span>
+          <label style="margin:0;color:var(--text);"><input type="checkbox" id="cfgTargetPosts" ${curPage.targetPosts!==false?'checked':''}> Bài viết</label>
+          <label style="margin:0;color:var(--text);"><input type="checkbox" id="cfgTargetReels" ${curPage.targetReels!==false?'checked':''}> Reels</label>
+        </div>
+
+        <label>Chế độ nội dung</label>
+        <select id="cfgAiMode">
+          <option value="BOTH" ${curPage.aiMode==='BOTH'?'selected':''}>Kết hợp mẫu & AI</option>
+          <option value="TEMPLATE_ONLY" ${curPage.aiMode==='TEMPLATE_ONLY'?'selected':''}>Chỉ dùng mẫu bình luận</option>
+          <option value="AI_REWRITE" ${curPage.aiMode==='AI_REWRITE'?'selected':''}>AI viết lại dựa trên mẫu</option>
+        </select>
+
+        <label>Mẫu bình luận (1 dòng / mẫu)</label>
+        <textarea id="cfgTemplates" rows="5" placeholder="Nhập các mẫu bình luận, mỗi mẫu 1 dòng...">${escapeHtml(Array.isArray(curPage.templates) ? curPage.templates.join('\n') : (curPage.templates || ''))}</textarea>
+
+        <div class="row-inline" style="margin-top:10px;">
+          <span style="font-size:12px;color:var(--muted);font-weight:600;">Chế độ lịch:</span>
+          <label style="margin:0;color:var(--text);"><input type="radio" name="schMode" value="FIXED_SLOTS" ${curPage.scheduleMode!=='TIME_WINDOW'?'checked':''}> Giờ cố định từng chu kỳ</label>
+          <label style="margin:0;color:var(--text);"><input type="radio" name="schMode" value="TIME_WINDOW" ${curPage.scheduleMode==='TIME_WINDOW'?'checked':''}> Khung giờ</label>
+        </div>
+
+        <label>Giờ cố định các chu kỳ (cách nhau dấu phẩy)</label>
+        <input id="cfgFixedTimes" value="${escapeHtml(curPage.cycleStartTimes || '07:34, 11:34, 17:04, 19:34')}">
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div><label>Khung giờ từ</label><input type="time" id="cfgWinStart" value="${escapeHtml(curPage.startTime || '08:00')}"></div>
+          <div><label>Đến</label><input type="time" id="cfgWinEnd" value="${escapeHtml(curPage.endTime || '23:00')}"></div>
+        </div>
+
+        <div class="grid-3">
+          <div><label>Số bài / chu kỳ</label><input type="number" id="cfgPostsPerCycle" value="${curPage.postsPerCycle || 15}"></div>
+          <div><label>Giãn cách (phút)</label><input type="number" id="cfgIntervalMin" value="${curPage.commentIntervalMinutes || 5}"></div>
+          <div><label>Chu kỳ / ngày</label><input type="number" id="cfgCyclesPerDay" value="${curPage.maxCyclesPerDay || 4}"></div>
+        </div>
+
+        <div class="row-inline" style="margin-top:12px;">
+          <label style="margin:0;color:var(--text);"><input type="checkbox" id="cfgUseGemini" ${curPage.useGemini!==false?'checked':''}> Dùng Gemini AI</label>
+          <label style="margin:0;color:var(--text);"><input type="checkbox" id="cfgAcEnabled" ${curPage.acEnabled?'checked':''}> <b>Bật Comment cho Page này</b></label>
+        </div>
+
+        <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-green" onclick="saveCmtPageCfg('${gas.id}')">💾 Lưu & áp dụng</button>
+          <button class="btn btn-amber" onclick="testOneCommentFor('${gas.id}')">▶️ Chạy thử 1 bình luận ngay</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3>📄 Danh sách Fanpage (${pages.length} Page)</h3>
+          <div style="max-height:220px;overflow-y:auto;margin-bottom:10px;">
+            ${pages.length ? pages.map(p => `
+              <div class="page-item">
+                <label style="margin:0;display:flex;align-items:center;gap:8px;color:var(--text);cursor:pointer;">
+                  <input type="checkbox" class="cmt-pg-chk" value="${escapeHtml(p.id)}">
+                  <span><b>${escapeHtml(p.name)}</b> <small style="color:var(--muted);">[${escapeHtml(p.group)}]</small></span>
+                </label>
+                <div class="row-inline" style="gap:6px;">
+                  <span class="badge ${p.enabled ? 'badge-on' : 'badge-off'}">${p.enabled ? '🟢 BẬT' : '🔴 TẮT'}</span>
+                  <span style="font-size:12px;color:var(--muted);">${p.postedToday || 0} cmt</span>
+                </div>
+              </div>
+            `).join('') : '<div style="font-size:12px;color:var(--muted);">Chưa có Fanpage nào.</div>'}
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button class="btn btn-green btn-sm" onclick="openAddPageModal('${gas.id}', '${escapeHtml(gas.name)}', 'COMMENT')">➕ Thêm Page (TXT / Meta)</button>
+            <button class="btn btn-ghost btn-sm" onclick="bulkPageFor('${gas.id}', '.cmt-pg-chk', 'TOGGLE')">🔄 Bật / Tắt Page đã tích</button>
+            <button class="btn btn-ghost btn-sm" onclick="bulkPagePromptFor('${gas.id}', '.cmt-pg-chk', 'GROUP', 'Nhập tên Group mới:')">📁 Đổi Group Page đã tích</button>
+            <button class="btn btn-ghost btn-sm" onclick="bulkPagePromptFor('${gas.id}', '.cmt-pg-chk', 'ALIASES', 'Nhập từ khóa Aliases (cách nhau dấu phẩy):')">🏷 Sửa Aliases Page</button>
+            <button class="btn btn-red btn-sm" style="grid-column:span 2;" onclick="bulkPageFor('${gas.id}', '.cmt-pg-chk', 'DELETE')">🗑 Xóa Page đã tích</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>
+            <span>🔧 Cài đặt hệ thống & Doctor (${escapeHtml(gas.name)})</span>
+            ${st.histFolderUrl ? `<a href="${escapeHtml(st.histFolderUrl)}" target="_blank" style="font-size:12px;color:#60a5fa;text-decoration:none;">Mở thư mục Drive ↗</a>` : ''}
+          </h3>
+          <label>Gemini API Key (riêng của ${escapeHtml(gas.name)})</label>
+          <input id="sysGeminiKey" type="password" placeholder="${sys.hasGeminiKey ? 'Đã lưu Key (nhập mới nếu muốn đổi)' : 'AIzaSy...'}">
+
+          <div class="row-inline" style="margin-top:10px;">
+            <label style="margin:0;color:var(--text);"><input type="checkbox" id="sysSaveDrive" ${sys.saveHistoryToDrive!==false?'checked':''}> Lưu lịch sử JSON ra Drive</label>
+            <label style="margin:0;color:var(--red);"><input type="checkbox" id="sysGlobalPause" ${sys.maintenanceMode?'checked':''}> <b>Tạm dừng toàn hệ thống</b></label>
+          </div>
+
+          <label>ID thư mục Drive lưu lịch sử (tùy chọn)</label>
+          <input id="sysDriveFolder" value="${escapeHtml(sys.historyDriveFolderId || '')}" placeholder="1-sNr_KQhCx1B4K...">
+
+          <div style="margin-top:12px;display:flex;gap:8px;">
+            <button class="btn btn-green btn-sm" onclick="saveCmtSysSettings('${gas.id}')">💾 Lưu cài đặt</button>
+            <button class="btn btn-ghost btn-sm" onclick="runDoctorFor('${gas.id}', 'CMT')">🔍 Chạy Doctor</button>
+          </div>
+
+          ${doctor.length ? `
+            <div style="margin-top:12px;max-height:160px;overflow-y:auto;">
+              <table>
+                <thead><tr><th>Hạng mục</th><th>TT</th><th>Chi tiết</th></tr></thead>
+                <tbody>
+                  ${doctor.map(d => `<tr>
+                    <td>${escapeHtml(d.name)}</td>
+                    <td><span class="badge ${d.status==='PASS'?'badge-on':(d.status==='FAIL'?'badge-off':'badge-warn')}">${escapeHtml(d.status)}</span></td>
+                    <td style="font-size:12px;">${escapeHtml(d.detail)}</td>
+                  </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>
+        <span>📜 Lịch sử bình luận 3 ngày gần nhất của ${escapeHtml(gas.name)}</span>
+        <div class="row-inline">
+          <input type="date" id="histDateFilter" style="width:150px;padding:5px 8px;" onchange="filterCmtHistoryByDate('${gas.id}')">
+          <button class="btn btn-ghost btn-sm" onclick="$('histDateFilter').value='';filterCmtHistoryByDate('${gas.id}')">Tất cả (3 ngày)</button>
+        </div>
+      </h3>
+      <div style="overflow-x:auto;max-height:340px;">
+        <table>
+          <thead><tr><th>Thời gian</th><th>Page</th><th>Chu kỳ</th><th>Loại</th><th>Bài viết</th><th>Trạng thái</th><th>Bình luận đã đăng</th></tr></thead>
+          <tbody>
+            ${history.length ? history.map((h, idx) => `
+              <tr class="clickable" onclick="openCmtHistoryDetail('${gas.id}', ${idx})">
+                <td style="white-space:nowrap;">${escapeHtml(h.time)}</td>
+                <td><b>${escapeHtml(h.pageName)}</b></td>
+                <td>${escapeHtml(h.cycle)}</td>
+                <td>${escapeHtml(h.type)}</td>
+                <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(h.postTitle)}</td>
+                <td><span class="badge ${h.status==='POSTED'?'badge-on':'badge-off'}">${escapeHtml(h.status)}</span></td>
+                <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(h.comment)}</td>
+              </tr>
+            `).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted);">Chưa có lịch sử bình luận.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================================
+// HÀM DÙNG CHUNG CHO CẢ 2 TAB GAS
+// ============================================================================
+async function toggleGas247For(gasId, enable) {
+  try {
+    await run('apiCallGas', gasId, { action: 'TOGGLE_247', enable });
+    await loadAll();
+  } catch (e) { alert('Lỗi: ' + (e.message || e)); }
+}
+
+function openAddPageModal(gasId, gasName, role = 'PUBLISH') {
+  $('modalTargetGasId').value = gasId;
+  $('modalTargetRole').value = role;
+  $('modalGasName').innerText = gasName;
+  // Tab Đăng bài chỉ thêm bằng TXT trong nhóm; kết nối Meta nằm ở khung Biên chế Account
+  const showMeta = (role === 'COMMENT');
+  $('modalMetaCommentSection').style.display = showMeta ? 'block' : 'none';
+  $('btnCloseTxtOnly').style.display = showMeta ? 'none' : 'inline-flex';
+  $('modalAddPage').classList.add('open');
+}
+
+async function submitAddPages(mode) {
+  const gasId = $('modalTargetGasId').value;
+  if (!gasId) return alert('Chưa xác định nhân viên đích.');
+  const payload = { action: 'ADD_PAGES' };
+  if (mode === 'TXT') {
+    payload.rawText = $('bulkPageTxt').value.trim();
+    if (!payload.rawText) return alert('Vui lòng dán danh sách Page.');
+  } else {
+    payload.appId = $('metaAppId').value.trim();
+    payload.appSecret = $('metaAppSecret').value.trim();
+    payload.metaToken = $('metaUserToken').value.trim();
+    payload.groupName = $('metaGroupName').value.trim();
+    payload.accountName = $('metaAccountName').value.trim();
+    if (!payload.metaToken) return alert('Vui lòng nhập User Token Meta.');
+  }
+  try {
+    const res = await run('apiCallGas', gasId, payload);
+    if (!res.ok) return alert('⚠️ ' + (res.error || 'Lỗi thêm Page'));
+    $('bulkPageTxt').value = '';
+    $('metaUserToken').value = '';
+    $('metaAccountName').value = '';
+    closeModal('modalAddPage');
+    alert('✅ Đã thêm thành công ' + (res.added || 0) + ' Page!' + (res.errors && res.errors.length ? ('\nLỗi: ' + res.errors.join('\n')) : ''));
+    await loadAll();
+  } catch (e) { alert('Lỗi: ' + (e.message || e)); }
+}
+
+async function bulkPageFor(gasId, selector, subAction, value = '') {
+  const ids = Array.from(document.querySelectorAll(selector + ':checked')).map(c => c.value);
+  if (!ids.length) return alert('Hãy tích chọn ít nhất 1 Page trong danh sách.');
+  if (subAction === 'DELETE' && !confirm('Xóa các Page đã tích chọn?')) return;
+  try {
+    const res = await run('apiCallGas', gasId, { action: 'BULK_PAGE_ACTION', subAction, pageIds: ids, value });
+    if (!res.ok) return alert('⚠️ ' + (res.error || 'Lỗi'));
+    await loadAll();
+  } catch (e) { alert('Lỗi: ' + (e.message || e)); }
+}
+
+async function bulkPagePromptFor(gasId, selector, subAction, msg) {
+  const ids = Array.from(document.querySelectorAll(selector + ':checked')).map(c => c.value);
+  if (!ids.length) return alert('Hãy tích chọn ít nhất 1 Page trong danh sách.');
+
+  const pubWorkers = STATE.workers.filter(isPubGasWorker);
+  const hintNames = pubWorkers.map(w => w.name).join(', ');
+  const val = prompt(msg + (subAction === 'GROUP' && hintNames ? ('\n(Nhập tên nhóm khác như: ' + hintNames + ' để chuyển hẳn Page sang nhóm đó)') : ''));
+  if (val === null) return;
+
+  const targetName = val.trim();
+  if (!targetName) return;
+
+  if (subAction === 'GROUP') {
+    const destWorker = pubWorkers.find(w => w.id !== gasId && String(w.name || '').trim().toLowerCase() === targetName.toLowerCase());
+    if (destWorker) {
+      if (!confirm('Chuyển ' + ids.length + ' Page đã chọn sang nhóm "' + destWorker.name + '" và xóa khỏi nhóm hiện tại?')) return;
+      try {
+        const expRes = await run('apiCallGas', gasId, { action: 'EXPORT_PAGES', pageIds: ids });
+        if (!expRes.ok || !Array.isArray(expRes.pages) || !expRes.pages.length) {
+          return alert('⚠️ Không xuất được dữ liệu Page từ nhóm hiện tại.');
+        }
+        const movingPages = expRes.pages.map(p => Object.assign({}, p, { group: destWorker.name }));
+        const impRes = await run('apiCallGas', destWorker.id, { action: 'IMPORT_PAGES_RAW', pages: movingPages });
+        if (!impRes.ok) {
+          return alert('⚠️ Lỗi khi chuyển sang ' + destWorker.name + ': ' + (impRes.error || 'Lỗi'));
+        }
+        await run('apiCallGas', gasId, { action: 'BULK_PAGE_ACTION', subAction: 'DELETE', pageIds: ids });
+        alert('✅ Đã chuyển ' + (impRes.imported || ids.length) + ' Page sang "' + destWorker.name + '" và xóa khỏi nhóm cũ!');
+        await loadAll();
+        return;
+      } catch (e) {
+        return alert('❌ Lỗi chuyển Page: ' + (e.message || e));
+      }
+    }
+  }
+
+  bulkPageFor(gasId, selector, subAction, targetName);
+}
+
+async function runDoctorFor(gasId, targetTab) {
+  try {
+    const res = await run('apiCallGas', gasId, { action: 'RUN_DOCTOR' });
+    if (res.ok && STATE.gasStates[gasId]) {
+      STATE.gasStates[gasId].doctor = res.doctor || [];
+      if (targetTab === 'PUB') renderPubGasWorkspace(); else renderCmtGasWorkspace();
+    }
+  } catch (e) { alert('Lỗi: ' + (e.message || e)); }
+}
+
+async function saveCmtPageCfg(gasId) {
+  if (!SELECTED_CMT_PAGE_ID) return alert('Chưa có Page nào được chọn.');
+  const schMode = document.querySelector('input[name="schMode"]:checked').value;
+  const cfg = {
+    id: SELECTED_CMT_PAGE_ID,
+    targetPosts: $('cfgTargetPosts').checked,
+    targetReels: $('cfgTargetReels').checked,
+    aiMode: $('cfgAiMode').value,
+    templates: $('cfgTemplates').value,
+    scheduleMode: schMode,
+    cycleStartTimes: $('cfgFixedTimes').value.trim(),
+    startTime: $('cfgWinStart').value,
+    endTime: $('cfgWinEnd').value,
+    postsPerCycle: Number($('cfgPostsPerCycle').value || 15),
+    commentIntervalMinutes: Number($('cfgIntervalMin').value || 5),
+    maxCyclesPerDay: Number($('cfgCyclesPerDay').value || 4),
+    useGemini: $('cfgUseGemini').checked,
+    acEnabled: $('cfgAcEnabled').checked
+  };
+  try {
+    const res = await run('apiCallGas', gasId, { action: 'SAVE_PAGE_CONFIG', config: cfg });
+    alert(res.ok ? '✅ Đã lưu & áp dụng cấu hình Comment!' : ('⚠️ ' + (res.error || 'Lỗi')));
+    await loadAll();
+  } catch (e) { alert('Lỗi: ' + (e.message || e)); }
+}
+
+async function testOneCommentFor(gasId) {
+  if (!SELECTED_CMT_PAGE_ID) return alert('Chưa chọn Page.');
+  try {
+    const res = await run('apiCallGas', gasId, { action: 'TEST_ONE_COMMENT', pageId: SELECTED_CMT_PAGE_ID });
+    alert(res.ok ? ('✅ ' + res.message) : ('⚠️ ' + (res.error || 'Không đăng được')));
+    await loadAll();
+  } catch (e) { alert('Lỗi: ' + (e.message || e)); }
+}
+
+async function saveCmtSysSettings(gasId) {
+  const sys = {
+    saveHistoryToDrive: $('sysSaveDrive').checked,
+    maintenanceMode: $('sysGlobalPause').checked,
+    historyDriveFolderId: $('sysDriveFolder').value.trim()
+  };
+  const key = $('sysGeminiKey').value.trim();
+  if (key) sys.geminiKey = key;
+  try {
+    const res = await run('apiCallGas', gasId, { action: 'SAVE_SYS_SETTINGS', sys });
+    alert(res.ok ? '✅ Đã lưu cài đặt hệ thống!' : ('⚠️ ' + (res.error || 'Lỗi')));
+    await loadAll();
+  } catch (e) { alert('Lỗi: ' + (e.message || e)); }
+}
+
+async function filterCmtHistoryByDate(gasId) {
+  const d = $('histDateFilter').value;
+  try {
+    const res = await run('apiCallGas', gasId, { action: 'GET_FULL_STATE', dateFilter: d });
+    if (res.ok) {
+      STATE.gasStates[gasId] = res;
+      renderCmtGasWorkspace();
+      $('histDateFilter').value = d;
+    }
+  } catch (e) { alert('Lỗi: ' + (e.message || e)); }
+}
+
+function openCmtHistoryDetail(gasId, idx) {
+  const h = ((STATE.gasStates[gasId] || {}).history || [])[idx];
+  if (!h) return;
+  const fbLink = h.commentUrl || h.postUrl || (h.postId ? ('https://www.facebook.com/' + h.postId) : '');
+  $('historyDetailBody').innerHTML = `
+    <p><b>⏰ Thời gian:</b> ${escapeHtml(h.time)} &nbsp;|&nbsp; <b>📄 Page:</b> ${escapeHtml(h.pageName)}</p>
+    <p><b>📌 Loại:</b> ${escapeHtml(h.type)} &nbsp;|&nbsp; <b>Trạng thái:</b> ${escapeHtml(h.status)} ${h.errorCode ? ('(' + escapeHtml(h.errorCode) + ')') : ''}</p>
+    ${h.postUrl ? `<p><b>🔗 Link bài viết gốc:</b> <a href="${escapeHtml(h.postUrl)}" target="_blank" style="color:#60a5fa;">Xem bài viết trên Facebook ↗</a></p>` : ''}
+    ${fbLink ? `<p><b>💬 Link bình luận đã đăng:</b> <a href="${escapeHtml(fbLink)}" target="_blank" style="color:#34d399;">Mở trực tiếp bình luận ↗</a></p>` : ''}
+    <label>Nội dung bài viết đã quét:</label>
+    <div style="background:var(--card2);padding:10px;border-radius:8px;border:1px solid var(--border);white-space:pre-wrap;max-height:160px;overflow-y:auto;">${escapeHtml(h.postContent || '(Không có chữ)')}</div>
+    <label>💬 Nội dung bình luận đã đăng:</label>
+    <div style="background:var(--card2);padding:10px;border-radius:8px;border:1px solid var(--green);white-space:pre-wrap;">${escapeHtml(h.comment)}</div>
+  `;
+  $('modalHistory').classList.add('open');
+}
+
+// ============================================================================
+// CHAT AI & BÀN GIAO MẪU BÌNH LUẬN
+// ============================================================================
+let CHAT_HISTORY = [];
+try { CHAT_HISTORY = JSON.parse(localStorage.getItem('CEO_CHAT_HIST_V1') || '[]'); } catch (_) {}
+
+function saveChatStorage() {
+  try {
+    if (CHAT_HISTORY.length > 40) CHAT_HISTORY = CHAT_HISTORY.slice(-40);
+    localStorage.setItem('CEO_CHAT_HIST_V1', JSON.stringify(CHAT_HISTORY));
+  } catch (_) {}
+}
+
+function renderSavedChat() {
+  const box = $('chatBox');
+  if (!CHAT_HISTORY.length) {
+    box.innerHTML = `<div class="msg ai"><div class="msg-meta">Hệ thống</div>Chọn <b>muse1</b>, <b>muse2</b>, <b>Gemini</b> hoặc <b>GPT</b> để trò chuyện trực tiếp và đẩy mẫu bình luận xuống tab <b>Comment</b>.</div>`;
+    return;
+  }
+  box.innerHTML = '';
+  CHAT_HISTORY.forEach(m => renderMsgDom(m.role, m.title, m.text, m.role === 'ai', false));
+  box.scrollTop = box.scrollHeight;
+}
+
+function renderChatSelectors() {
+  const aiList = STATE.workers.filter(w => w.type !== 'GAS');
+  $('chatWorker').innerHTML = aiList.length
+    ? aiList.map(w => `<option value="${w.id}">${escapeHtml(w.name)} (${w.type}${w.model ? ' · ' + w.model : ''})</option>`).join('')
+    : '<option value="">-- Chưa có nhân viên AI --</option>';
+
+  const cmtGasList = STATE.workers.filter(isCmtGasWorker);
+  $('gasTargetsBox').innerHTML = '<span style="color:var(--muted);font-weight:600;">Đích nhận mẫu Comment:</span>' +
+    (cmtGasList.length
+      ? cmtGasList.map(g => `<label style="display:inline-flex;align-items:center;gap:4px;margin:0;color:var(--text);cursor:pointer;">
+          <input type="checkbox" class="gas-chk" value="${g.id}" checked> ${escapeHtml(g.name)}
+        </label>`).join('')
+      : '<span style="color:var(--amber);">Chưa gắn nhân viên Comment</span>');
+}
+
+function renderMsgDom(role, title, text, showDispatch = false, persist = true) {
+  const box = $('chatBox');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  const msgId = 'msg_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+  div.id = msgId;
+
+  const bodyDiv = document.createElement('div');
+  bodyDiv.className = 'msg-body';
+  bodyDiv.textContent = text;
+
+  div.innerHTML = `<div class="msg-meta"><span>${escapeHtml(title)}</span><span>${new Date().toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit'})}</span></div>`;
+  div.appendChild(bodyDiv);
+
+  if (showDispatch) {
+    const act = document.createElement('div');
+    act.className = 'msg-actions';
+    act.innerHTML = `
+      <button class="btn btn-green btn-sm" onclick="dispatchFromMsg('${msgId}', true)">🎯 Đẩy vào Page Comment đang chọn</button>
+      <button class="btn btn-amber btn-sm" onclick="dispatchFromMsg('${msgId}', false)">🚀 Đẩy toàn bộ Page Comment</button>
+      <button class="btn btn-ghost btn-sm" onclick="copyMsgText('${msgId}')">📋 Copy</button>
+    `;
+    div.appendChild(act);
+  }
+
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+
+  if (persist) {
+    CHAT_HISTORY.push({ role, title, text });
+    saveChatStorage();
+  }
+  return div;
+}
+
+function copyMsgText(msgId) {
+  navigator.clipboard.writeText(document.querySelector('#' + msgId + ' .msg-body').textContent);
+  alert('Đã copy toàn bộ nội dung!');
+}
+
+async function dispatchFromMsg(msgId, singlePageOnly) {
+  const txt = document.querySelector('#' + msgId + ' .msg-body').textContent;
+  const ids = Array.from(document.querySelectorAll('.gas-chk:checked')).map(c => c.value);
+  if (!ids.length) return alert('Hãy tích chọn ít nhất 1 nhân viên Comment!');
+  const targetPid = singlePageOnly ? SELECTED_CMT_PAGE_ID : '';
+  if (singlePageOnly && !targetPid) return alert('Bạn chưa chọn Page cụ thể ở Tab Comment.');
+  try {
+    const res = await run('apiDispatchJob', ids, txt, targetPid);
+    alert('✅ Bàn giao hoàn tất!\n' + res);
+    await loadAll();
+  } catch (e) { alert('❌ Lỗi: ' + (e.message || e)); }
+}
+
+async function sendChat() {
+  const workerId = $('chatWorker').value;
+  const prompt = $('chatPrompt').value.trim();
+  if (!workerId) return alert('Vui lòng thêm nhân viên AI trước.');
+  if (!prompt) return;
+
+  const wName = $('chatWorker').options[$('chatWorker').selectedIndex].text;
+  const prevHistory = CHAT_HISTORY.slice(-8);
+
+  renderMsgDom('user', 'Bạn → ' + wName, prompt, false, true);
+  $('chatPrompt').value = '';
+  $('btnSendChat').disabled = true;
+  const loadingEl = renderMsgDom('ai', wName, '⏳ Đang suy nghĩ & trả lời...', false, false);
+
+  try {
+    const res = await run('apiAskAI', workerId, prompt, prevHistory);
+    if (res.mode === 'SYNC') {
+      loadingEl.remove();
+      renderMsgDom('ai', '✅ ' + res.workerName, res.reply, true, true);
+    } else if (res.mode === 'ASYNC') {
+      loadingEl.querySelector('.msg-body').innerHTML = '<span class="spin">⚙️</span> Máy ảo GitHub đang chạy <b>' + escapeHtml(res.workerName) + '</b> (~30 giây)...';
+      pollMuseResult(res.jobId, res.workerName, loadingEl);
+    }
+  } catch (e) {
+    loadingEl.querySelector('.msg-body').textContent = '❌ Lỗi: ' + (e.message || e);
+  } finally {
+    $('btnSendChat').disabled = false;
+  }
+}
+
+function pollMuseResult(jobId, workerName, loadingEl) {
+  let tries = 0;
+  const timer = setInterval(async () => {
+    tries++;
+    try {
+      const st = await run('apiPollMuseJob', jobId);
+      if (st.status === 'DONE') {
+        clearInterval(timer);
+        loadingEl.remove();
+        renderMsgDom('ai', '✅ ' + workerName, st.reply, true, true);
+      } else if (st.status === 'ERROR') {
+        clearInterval(timer);
+        loadingEl.querySelector('.msg-body').textContent = '❌ Lỗi: ' + st.error;
+      } else if (tries > 24) {
+        clearInterval(timer);
+        loadingEl.querySelector('.msg-body').textContent = '⚠️ Quá thời gian chờ (2 phút).';
+      }
+    } catch (_) {}
+  }, 5000);
+}
+
+function clearChatHistory() {
+  CHAT_HISTORY = [];
+  saveChatStorage();
+  renderSavedChat();
+}
+
+$('chatPrompt').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+});
+
+// ============================================================================
+// TAB 5: LỊCH SỬ ĐĂNG BÀI (HIỂN THỊ NGAY TỪ CACHE, CHỈ LÀM MỚI KHI BẤM)
+// ============================================================================
+async function loadPubTab(forceRefresh = false) {
+  if (PUB_LOGS.length) {
+    $('pubLastBackup').innerText = PUB_META_INFO.lastBackupAt || 'Đã lưu cục bộ';
+    if (PUB_META_INFO.folderUrl) $('pubDriveLink').href = PUB_META_INFO.folderUrl;
+    renderPubLogs();
+    if (!forceRefresh) return;
+  }
+
+  try {
+    const res = await run('apiGetPublishDashboard');
+    if (!res.ok) return;
+    PUB_LOGS = res.logs || [];
+    PUB_META_INFO = {
+      lastBackupAt: res.lastBackupAt || 'Chưa có',
+      folderUrl: res.folderUrl || ''
+    };
+    savePubLogsStorage();
+    $('pubLastBackup').innerText = PUB_META_INFO.lastBackupAt;
+    if (PUB_META_INFO.folderUrl) $('pubDriveLink').href = PUB_META_INFO.folderUrl;
+    renderPubLogs();
+  } catch (e) { alert('Lỗi tải lịch sử đăng bài: ' + (e.message || e)); }
+}
+
+function renderPubLogs() {
+  const kw = ($('pubSearchInput').value || '').toLowerCase().trim();
+  const filtered = kw
+    ? PUB_LOGS.filter(x => (
+        (x.pageName || '') + ' ' + (x.folderName || '') + ' ' +
+        (x.caption || '') + ' ' + (x.scheduledSlot || '') + ' ' + (x.completedAt || '')
+      ).toLowerCase().includes(kw))
+    : PUB_LOGS;
+
+  $('pubLogCount').innerText = filtered.length;
+  $('pubLogBody').innerHTML = filtered.length ? filtered.map((h, i) => {
+    const doneTime = h.completedAt || h.time || '—';
+    const schedTime = h.scheduledSlot || h.scheduledDate || '—';
+    return `
+      <tr class="clickable" onclick="openPubDetail(${i})">
+        <td style="white-space:nowrap;">${escapeHtml(doneTime)}</td>
+        <td style="white-space:nowrap;color:#fbbf24;font-weight:600;">${escapeHtml(schedTime)}</td>
+        <td><b>${escapeHtml(h.pageName || '')}</b></td>
+        <td>${escapeHtml(h.postType || '')}</td>
+        <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);">${escapeHtml(h.folderName || '-')}</td>
+        <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(h.caption || '(Không có chữ)')}</td>
+        <td><span class="badge ${h.status==='POSTED'?'badge-on':'badge-off'}">${escapeHtml(h.status || '')}</span></td>
+      </tr>
+    `;
+  }).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted);">Chưa có dữ liệu đăng bài.</td></tr>';
+}
+
+function openPubDetail(idx) {
+  const kw = ($('pubSearchInput').value || '').toLowerCase().trim();
+  const filtered = kw
+    ? PUB_LOGS.filter(x => (
+        (x.pageName || '') + ' ' + (x.folderName || '') + ' ' +
+        (x.caption || '') + ' ' + (x.scheduledSlot || '') + ' ' + (x.completedAt || '')
+      ).toLowerCase().includes(kw))
+    : PUB_LOGS;
+  const h = filtered[idx];
+  if (!h) return;
+
+  const doneTime = h.completedAt || h.time || '—';
+  const schedTime = h.scheduledSlot || h.scheduledDate || '—';
+
+  $('historyDetailBody').innerHTML = `
+    <p><b>✅ Hoàn tất hẹn:</b> ${escapeHtml(doneTime)} &nbsp;|&nbsp; <b>🗓 Thời gian đã hẹn:</b> <b style="color:#fbbf24;">${escapeHtml(schedTime)}</b></p>
+    <p><b>📄 Page:</b> ${escapeHtml(h.pageName || '')} &nbsp;|&nbsp; <b>📌 Loại:</b> ${escapeHtml(h.postType || '')}</p>
+    <p><b>Trạng thái:</b> ${escapeHtml(h.status || '')} ${h.error ? ('(' + escapeHtml(h.error) + ')') : ''}</p>
+    ${h.folderName ? `<p><b>📁 Thư mục nguồn:</b> <code>${escapeHtml(h.folderName)}</code></p>` : ''}
+    ${h.postUrl ? `<p><b>🔗 Link bài viết trên Facebook:</b> <a href="${escapeHtml(h.postUrl)}" target="_blank" style="color:#60a5fa;">Mở bài viết ↗</a></p>` : ''}
+    <label>Nội dung bài viết:</label>
+    <div style="background:var(--card2);padding:10px;border-radius:8px;border:1px solid var(--border);white-space:pre-wrap;max-height:220px;overflow-y:auto;">${escapeHtml(h.caption || '(Không có chữ)')}</div>
+  `;
+  $('modalHistory').classList.add('open');
+}
+
+async function backfillOldSlots() {
+  try {
+    const res = await run('apiBackfillScheduledSlots');
+    alert('✅ Đã cập nhật bù "Thời gian đã hẹn" cho ' + (res.updatedCount || 0) + ' / ' + (res.total || 0) + ' bản ghi!');
+    await loadPubTab(true);
+  } catch (e) { alert('❌ Lỗi quét bù: ' + (e.message || e)); }
+}
+
+async function testPubConnection() {
+  try {
+    const res = await run('apiTestPublishLog');
+    alert('✅ Đã tạo file JSON "' + (res.fileName || res.file) + '" trên Google Drive!');
+    await loadPubTab(true);
+  } catch (e) { alert('❌ Lỗi: ' + (e.message || e)); }
+}
+
+async function copyLatestConfig() {
+  try {
+    const txt = await run('apiGetBackupConfigText');
+    await navigator.clipboard.writeText(txt);
+    alert('✅ Đã copy toàn bộ nội dung config-latest.json từ Google Drive!');
+  } catch (e) { alert('⚠️ ' + (e.message || e)); }
+}
+
+// ============================================================================
+// TAB 4: NHÂN SỰ & GÁN NHIỆM VỤ (ĐĂNG BÀI / COMMENT)
+// ============================================================================
+function onTypeChange() {
+  const t = $('wType').value;
+  $('wrapRole').style.display = (t === 'GAS') ? 'block' : 'none';
+  $('wrapModel').style.display = (t === 'GEMINI' || t === 'OPENAI') ? 'block' : 'none';
+  $('wrapSecret').style.display = (t === 'GAS') ? 'block' : 'none';
+  $('btnScanModels').style.display = (t === 'GEMINI') ? 'inline-flex' : 'none';
+
+  if (t === 'GEMINI') {
+    $('wModel').innerHTML = '<option value="">-- Tự chọn bản Flash mới nhất (hoặc bấm Quét Model) --</option>';
+  } else if (t === 'OPENAI') {
+    $('wModel').innerHTML = `
+      <option value="openai/gpt-oss-120b">OpenAI GPT-OSS 120B (Groq miễn phí - Khuyên dùng)</option>
+      <option value="llama-3.3-70b-versatile">Llama 3.3 70B (Groq miễn phí - Tiếng Việt mượt)</option>
+      <option value="gpt-4o-mini">GPT-4o-mini (OpenAI / OpenRouter)</option>
+      <option value="gpt-4o">GPT-4o (OpenAI / OpenRouter)</option>
+      <option value="openrouter/free">OpenRouter Free Auto (Tự chọn bản miễn phí)</option>
+    `;
+  }
+
+  if (t === 'GAS') {
+    $('lblEnd').innerText = 'Link Web App (/exec) của GAS';
+    $('wEnd').placeholder = 'https://script.google.com/macros/s/.../exec';
+  } else if (t === 'MUSE') {
+    $('lblEnd').innerText = 'Chuỗi Cookie JSON (xuất từ Cookie-Editor)';
+    $('wEnd').placeholder = '[{"name":"...","value":"..."}]';
+  } else {
+    $('lblEnd').innerText = 'API Key';
+    $('wEnd').placeholder = 'AIza... (Gemini), gsk_... (Groq), sk-or-... (OpenRouter), sk-... (OpenAI)';
+  }
+}
+
+async function scanGeminiModels(selectedVal = '') {
+  const keyOrId = $('wEnd').value.trim() || $('wId').value;
+  if (!keyOrId) return alert('Vui lòng dán Gemini API Key trước!');
+  $('btnScanModels').disabled = true;
+  $('btnScanModels').innerText = '⏳ Đang quét...';
+  try {
+    const models = await run('apiListGeminiModels', keyOrId);
+    if (!models.length) return alert('Không tìm thấy model Gemini nào khả dụng.');
+    $('wModel').innerHTML = models.map(m =>
+      `<option value="${escapeHtml(m.id)}" ${m.id === selectedVal ? 'selected' : ''}>${escapeHtml(m.label)}</option>`
+    ).join('');
+  } catch (e) {
+    alert('❌ Lỗi quét Model: ' + (e.message || e));
+  } finally {
+    $('btnScanModels').disabled = false;
+    $('btnScanModels').innerText = '🔍 Quét Model';
+  }
+}
+
+async function changeWorkerRole(id, newRole) {
+  try {
+    await run('apiSetWorkerRole', id, newRole);
+    await loadAll();
+  } catch (e) {
+    alert('❌ Lỗi đổi nhiệm vụ: ' + (e.message || e));
+  }
+}
+
+function renderTeamTable() {
+  $('teamBody').innerHTML = STATE.workers.map(w => {
+    const isGas = (w.type === 'GAS');
+    const roleCell = isGas
+      ? `<select style="width:155px;padding:5px 8px;font-weight:600;border-color:${w.role==='PUBLISH'?'var(--green)':'var(--primary)'};" onchange="changeWorkerRole('${w.id}', this.value)">
+           <option value="PUBLISH" ${w.role==='PUBLISH'?'selected':''}>📅 Đăng bài</option>
+           <option value="COMMENT" ${w.role!=='PUBLISH'?'selected':''}>💬 Comment</option>
+         </select>`
+      : `<span style="color:var(--muted);font-size:12px;">🤖 Trợ lý AI</span>`;
+
+    return `<tr>
+      <td><b>${escapeHtml(w.name)}</b></td>
+      <td>${escapeHtml(w.type)}</td>
+      <td>${roleCell}</td>
+      <td style="font-size:12px;color:var(--muted);max-width:260px;overflow:hidden;text-overflow:ellipsis;">
+        ${w.model ? `<span class="badge badge-on" style="margin-right:6px;">${escapeHtml(w.model)}</span>` : ''}
+        ${escapeHtml(w.endpointPreview || '')}
+      </td>
+      <td>
+        <button class="btn btn-ghost btn-sm" onclick="editWorker('${w.id}')">✏️ Sửa</button>
+        <button class="btn btn-red btn-sm" onclick="delWorker('${w.id}')">Xóa</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function editWorker(id) {
+  const w = STATE.workers.find(x => x.id === id);
+  if (!w) return;
+  $('wId').value = w.id;
+  $('wType').value = w.type;
+  onTypeChange();
+  if (w.type === 'GAS') $('wRole').value = (w.role === 'PUBLISH') ? 'PUBLISH' : 'COMMENT';
+  $('wName').value = w.name;
+  $('wEnd').value = (w.type === 'GAS') ? w.endpointPreview : '';
+  $('wEnd').placeholder = 'Để trống nếu giữ nguyên Cookie/Key cũ';
+  $('wSecret').value = w.secret || 'MUSE_CEO_2026';
+
+  if (w.type === 'GEMINI') {
+    if (w.model) $('wModel').innerHTML = `<option value="${escapeHtml(w.model)}" selected>${escapeHtml(w.model)}</option>`;
+    scanGeminiModels(w.model || '');
+  } else if (w.type === 'OPENAI' && w.model) {
+    $('wModel').value = w.model;
+  }
+}
+
+function resetForm() {
+  $('wId').value = ''; $('wName').value = ''; $('wEnd').value = '';
+  onTypeChange();
+}
+
+async function saveWorker() {
+  try {
+    const payload = {
+      id: $('wId').value,
+      type: $('wType').value,
+      role: $('wType').value === 'GAS' ? $('wRole').value : '',
+      name: $('wName').value.trim(),
+      endpoint: $('wEnd').value.trim(),
+      model: $('wModel').value.trim(),
+      secret: $('wSecret').value.trim()
+    };
+    if (!payload.name) return alert('Nhập tên nhân viên.');
+    if (!payload.id && !payload.endpoint) return alert('Nhập thông tin kết nối.');
+    await run('apiUpsertWorker', payload);
+    resetForm();
+    await loadAll();
+    alert('✅ Đã lưu nhân viên!');
+  } catch (e) { alert('❌ Lỗi lưu: ' + (e.message || e)); }
+}
+
+async function delWorker(id) {
+  if (!confirm('Xóa nhân viên này?')) return;
+  await run('apiDeleteWorker', id);
+  await loadAll();
+}
+
+async function saveSys() {
+  try {
+    await run('apiSaveSysConfig', { ghUser: $('ghUser').value, ghRepo: $('ghRepo').value, ghToken: $('ghToken').value });
+    $('ghToken').value = '';
+    await loadAll();
+    alert('✅ Đã lưu cấu hình GitHub!');
+  } catch (e) { alert('❌ Lỗi: ' + (e.message || e)); }
+}
+
+onTypeChange();
+renderSavedChat();
+loadAll();
+</script>
+</body>
+</html>
