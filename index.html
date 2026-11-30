@@ -333,6 +333,26 @@
   </div>
 </div>
 
+
+<!-- MODAL CHỌN NHÓM CHUYỂN PAGE -->
+<div id="modalTransferGroup" class="modal-bg">
+  <div class="modal-box" style="max-width:480px;">
+    <h3>📁 Chuyển <span id="transferCount">0</span> Page sang nhóm khác</h3>
+    <div style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">
+      Bấm chọn trực tiếp nhóm làm việc muốn chuyển các Page đã tích sang:
+    </div>
+    <div id="transferGroupList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
+    <hr style="border-color:var(--border);margin:12px 0;">
+    <div style="display:flex;gap:8px;align-items:center;">
+      <input id="transferCustomGroupInput" placeholder="Hoặc nhập tên nhãn Group mới (giữ nguyên nhóm hiện tại)...">
+      <button type="button" class="btn btn-ghost btn-sm" style="white-space:nowrap;" onclick="applyCustomGroupTag()">Đổi nhãn</button>
+    </div>
+    <div style="margin-top:14px;text-align:right;">
+      <button type="button" class="btn btn-ghost" onclick="closeModal('modalTransferGroup')">Đóng</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL XEM CHI TIẾT -->
 <div id="modalHistory" class="modal-bg">
   <div class="modal-box">
@@ -747,7 +767,7 @@ function renderPubGasWorkspace(skipQueueAutoFetch = false) {
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
             <button class="btn btn-green btn-sm" onclick="openAddPageModal('${gas.id}', '${escapeHtml(gas.name)}', 'PUBLISH')">➕ Thêm Page (TXT / Meta)</button>
             <button class="btn btn-ghost btn-sm" onclick="bulkPageFor('${gas.id}', '.pub-pg-chk', 'TOGGLE')">🔄 Bật / Tắt Page đã tích</button>
-            <button class="btn btn-ghost btn-sm" onclick="bulkPagePromptFor('${gas.id}', '.pub-pg-chk', 'GROUP', 'Nhập tên Group hoặc tên nhóm khác:')">📁 Đổi Group / Chuyển nhóm</button>
+            <button class="btn btn-ghost btn-sm" onclick="openTransferGroupModal('${gas.id}', '.pub-pg-chk')">📁 Đổi Group / Chuyển nhóm</button>
             <button class="btn btn-ghost btn-sm" onclick="bulkPagePromptFor('${gas.id}', '.pub-pg-chk', 'ACCOUNT', 'Nhập tên Account Facebook nguồn:')">👤 Gán Account nguồn</button>
             <button class="btn btn-red btn-sm" style="grid-column:span 2;" onclick="bulkPageFor('${gas.id}', '.pub-pg-chk', 'DELETE')">🗑 Xóa Page đã tích</button>
           </div>
@@ -1250,6 +1270,79 @@ async function bulkPageFor(gasId, selector, subAction, value = '') {
     if (!res.ok) return alert('⚠️ ' + (res.error || 'Lỗi'));
     await loadAll();
   } catch (e) { alert('Lỗi: ' + (e.message || e)); }
+}
+
+
+let TRANSFER_CTX = { srcGasId: '', selector: '', pageIds: [] };
+
+function openTransferGroupModal(gasId, selector) {
+  const ids = Array.from(document.querySelectorAll(selector + ':checked')).map(c => c.value);
+  if (!ids.length) return alert('Hãy tích chọn ít nhất 1 Page trong danh sách.');
+
+  TRANSFER_CTX = { srcGasId: gasId, selector: selector, pageIds: ids };
+  $('transferCount').innerText = ids.length;
+  $('transferCustomGroupInput').value = '';
+
+  const otherWorkers = STATE.workers.filter(w => isPubGasWorker(w) && w.id !== gasId);
+  if (otherWorkers.length) {
+    $('transferGroupList').innerHTML = otherWorkers.map(w => {
+      const cnt = ((STATE.gasStates[w.id] || {}).pages || []).length;
+      return `
+        <button type="button" class="btn btn-green" style="justify-content:space-between;width:100%;padding:10px 14px;" onclick="executeTransferToWorker('${w.id}')">
+          <span>📅 Chuyển sang: <b>${escapeHtml(w.name)}</b></span>
+          <span class="badge" style="background:rgba(0,0,0,.25);color:#fff;">Hiện có ${cnt} Page ➔</span>
+        </button>
+      `;
+    }).join('');
+  } else {
+    $('transferGroupList').innerHTML = '<div style="font-size:12.5px;color:var(--amber);">Chưa có nhóm Đăng bài nào khác để chuyển sang.</div>';
+  }
+
+  $('modalTransferGroup').classList.add('open');
+}
+
+async function executeTransferToWorker(destWorkerId) {
+  const { srcGasId, pageIds } = TRANSFER_CTX;
+  if (!srcGasId || !destWorkerId || !pageIds.length) return;
+
+  const destWorker = STATE.workers.find(w => w.id === destWorkerId);
+  const srcWorker = STATE.workers.find(w => w.id === srcGasId);
+  if (!destWorker) return;
+
+  if (srcWorker && srcWorker.endpointPreview && srcWorker.endpointPreview === destWorker.endpointPreview) {
+    return alert('⚠️ Nhóm "' + srcWorker.name + '" và "' + destWorker.name + '" đang dùng trùng 1 link Web App (/exec). Hãy gắn link riêng ở tab Nhân Sự & GitHub trước.');
+  }
+
+  if (!confirm('Chuyển ' + pageIds.length + ' Page đã chọn sang nhóm "' + destWorker.name + '" và xóa khỏi nhóm hiện tại?')) return;
+
+  closeModal('modalTransferGroup');
+  setSyncLoading(true, '⏳ Đang chuyển Page sang ' + destWorker.name + '...');
+  try {
+    const expRes = await run('apiCallGas', srcGasId, { action: 'EXPORT_PAGES', pageIds: pageIds });
+    if (!expRes.ok || !Array.isArray(expRes.pages) || !expRes.pages.length) {
+      setSyncLoading(false, '');
+      return alert('⚠️ Không xuất được dữ liệu Page từ nhóm hiện tại.');
+    }
+    const movingPages = expRes.pages.map(p => Object.assign({}, p, { group: destWorker.name }));
+    const impRes = await run('apiCallGas', destWorker.id, { action: 'IMPORT_PAGES_RAW', pages: movingPages });
+    if (!impRes.ok) {
+      setSyncLoading(false, '');
+      return alert('⚠️ Lỗi khi chuyển sang ' + destWorker.name + ': ' + (impRes.error || 'Lỗi'));
+    }
+    await run('apiCallGas', srcGasId, { action: 'BULK_PAGE_ACTION', subAction: 'DELETE', pageIds: pageIds });
+    await Promise.all([refreshSingleGasState(srcGasId), refreshSingleGasState(destWorker.id)]);
+    showToast('✅ Đã chuyển ' + (impRes.imported || pageIds.length) + ' Page sang "' + destWorker.name + '"!');
+  } catch (e) {
+    setSyncLoading(false, '');
+    alert('❌ Lỗi chuyển Page: ' + (e.message || e));
+  }
+}
+
+async function applyCustomGroupTag() {
+  const val = $('transferCustomGroupInput').value.trim();
+  if (!val) return alert('Nhập tên nhãn Group mới.');
+  closeModal('modalTransferGroup');
+  await bulkPageFor(TRANSFER_CTX.srcGasId, TRANSFER_CTX.selector, 'GROUP', val);
 }
 
 async function bulkPagePromptFor(gasId, selector, subAction, msg) {
