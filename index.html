@@ -1310,31 +1310,59 @@ async function executeTransferToWorker(destWorkerId) {
   if (!destWorker) return;
 
   if (srcWorker && srcWorker.endpointPreview && srcWorker.endpointPreview === destWorker.endpointPreview) {
-    return alert('⚠️ Nhóm "' + srcWorker.name + '" và "' + destWorker.name + '" đang dùng trùng 1 link Web App (/exec). Hãy gắn link riêng ở tab Nhân Sự & GitHub trước.');
+    return alert('⚠️ ĐÃ CHẶN CHUYỂN: Nhóm "' + srcWorker.name + '" và "' + destWorker.name + '" đang dùng trùng 1 link Web App (/exec). Hãy gắn link riêng ở tab Nhân Sự & GitHub trước.');
   }
 
   if (!confirm('Chuyển ' + pageIds.length + ' Page đã chọn sang nhóm "' + destWorker.name + '" và xóa khỏi nhóm hiện tại?')) return;
 
   closeModal('modalTransferGroup');
-  setSyncLoading(true, '⏳ Đang chuyển Page sang ' + destWorker.name + '...');
+  setSyncLoading(true, '⏳ Đang kiểm tra & chuyển Page sang ' + destWorker.name + '...');
   try {
+    // 1. Xuất dữ liệu từ nhóm nguồn (kèm mã bộ nhớ storageId)
     const expRes = await run('apiCallGas', srcGasId, { action: 'EXPORT_PAGES', pageIds: pageIds });
     if (!expRes.ok || !Array.isArray(expRes.pages) || !expRes.pages.length) {
       setSyncLoading(false, '');
       return alert('⚠️ Không xuất được dữ liệu Page từ nhóm hiện tại.');
     }
+
+    // 2. Ghi sang nhóm đích
     const movingPages = expRes.pages.map(p => Object.assign({}, p, { group: destWorker.name }));
     const impRes = await run('apiCallGas', destWorker.id, { action: 'IMPORT_PAGES_RAW', pages: movingPages });
     if (!impRes.ok) {
       setSyncLoading(false, '');
-      return alert('⚠️ Lỗi khi chuyển sang ' + destWorker.name + ': ' + (impRes.error || 'Lỗi'));
+      return alert('⚠️ Lỗi khi ghi sang "' + destWorker.name + '": ' + (impRes.error || 'Lỗi') + '\n(Đã giữ nguyên Page ở nhóm cũ, không xóa)');
     }
+
+    // 3. CHỐT CHẶN AN TOÀN 1: Kiểm tra 2 nhóm có đang dùng chung 1 bộ nhớ ScriptProperties không
+    if (expRes.storageId && impRes.storageId && expRes.storageId === impRes.storageId) {
+      setSyncLoading(false, '');
+      return alert(
+        '🛑 ĐÃ CHẶN XÓA ĐỂ BẢO VỆ PAGE!\n\n' +
+        'Phát hiện nhóm "' + (srcWorker ? srcWorker.name : '') + '" và "' + destWorker.name + '" đang đọc/ghi CHUNG 1 bộ nhớ (' + expRes.storageId + ').\n' +
+        'Nguyên nhân: 1 trong 2 GAS nhóm chưa cập nhật 3 dòng code V3 (truyền PropertiesService.getScriptProperties()) hoặc chưa Deploy phiên bản mới sau khi cập nhật thư viện WorkerCore.'
+      );
+    }
+
+    // 4. CHỐT CHẶN AN TOÀN 2: Đọc lại trực tiếp từ nhóm đích để chắc chắn 100% Page đã nằm trong đó rồi mới xóa ở nhóm cũ
+    const verifyRes = await run('apiCallGas', destWorker.id, { action: 'GET_FULL_STATE' });
+    const destIds = ((verifyRes && verifyRes.pages) || []).map(p => String(p.id).trim());
+    const allSaved = pageIds.every(id => destIds.includes(String(id).trim()));
+
+    if (!verifyRes || !verifyRes.ok || !allSaved) {
+      setSyncLoading(false, '');
+      return alert(
+        '🛑 ĐÃ CHẶN XÓA! Nhóm đích "' + destWorker.name + '" chưa xác nhận đã lưu đủ Page vừa chuyển.\n' +
+        'Page vẫn được giữ nguyên an toàn ở nhóm cũ.'
+      );
+    }
+
+    // 5. Đã xác nhận an toàn tuyệt đối -> Xóa ở nhóm cũ
     await run('apiCallGas', srcGasId, { action: 'BULK_PAGE_ACTION', subAction: 'DELETE', pageIds: pageIds });
     await Promise.all([refreshSingleGasState(srcGasId), refreshSingleGasState(destWorker.id)]);
-    showToast('✅ Đã chuyển ' + (impRes.imported || pageIds.length) + ' Page sang "' + destWorker.name + '"!');
+    showToast('✅ Đã chuyển an toàn ' + pageIds.length + ' Page sang "' + destWorker.name + '"!');
   } catch (e) {
     setSyncLoading(false, '');
-    alert('❌ Lỗi chuyển Page: ' + (e.message || e));
+    alert('❌ Lỗi chuyển Page (Page ở nhóm cũ vẫn an toàn): ' + (e.message || e));
   }
 }
 
